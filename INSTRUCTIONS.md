@@ -25,7 +25,11 @@ was added. Browser visual verification was unavailable in that session.
    or 3 to select. The garage has a **Main menu** button.
 2. Click **Ride this bike** or press Enter for a five-second red-light countdown.
    Two lamps at the start gate and an on-screen signal turn from red to green to
-   release the player and rivals and start the lap timer. Holding the accelerator
+   launch all five bikes (the player and four rivals) and start the lap timer.
+   All five wait in separate lanes inside the road, five meters behind the stripe.
+   On green each gets an initial 6 m/s rolling launch; the player then uses the
+   accelerator to build speed, while rivals accelerate to their cruising speeds.
+   Replay restores all five grid positions. Holding the accelerator
    during red is allowed but cannot move the bike. Pause or focus loss freezes the
    countdown; replay repeats it. Pressing the accelerator while still choosing a
    bike does not start the game.

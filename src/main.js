@@ -152,7 +152,21 @@ function selectBike(index){
   bikeOptions.forEach((_,i)=>{const button=$(`bike-option-${i}`);button.classList.toggle('selected',i===selectedBike);button.setAttribute('aria-pressed',String(i===selectedBike));});
   $('selected-bike-name').textContent=`${option.name} SELECTED`;
 }
-const rivals=[{bike:bike('#b6b69c','#39453c'),t:.09,speed:23},{bike:bike('#e8bc60','#514d42'),t:.14,speed:26},{bike:bike('#587e77','#e5ddc5'),t:.23,speed:29}];
+// Five lanes fit inside the road, with every front wheel behind the stripe.
+const gridT=.025-5/length;
+const rivals=[
+  {bike:bike('#b6b69c','#39453c'),lane:-4,maxSpeed:23},
+  {bike:bike('#e8bc60','#514d42'),lane:-2,maxSpeed:26},
+  {bike:bike('#587e77','#e5ddc5'),lane:2,maxSpeed:29},
+  {bike:bike('#6789ad','#343b49'),lane:4,maxSpeed:27},
+];
+function positionRival(r){
+  r.bike.position.copy(curve.getPointAt(r.t));const t=curve.getTangentAt(r.t);
+  r.bike.position.x+=t.z*r.lane;r.bike.position.z-=t.x*r.lane;
+  r.bike.rotation.y=Math.atan2(t.x,t.z);
+  const next=curve.getTangentAt((r.t+.005)%1);
+  r.bike.userData.body.rotation.z=r.speed>0?THREE.MathUtils.clamp((next.x-t.x)*-10,-.4,.4):0;
+}
 const state={screen:'welcome',started:false,paused:false,finished:false,startRemaining:0,goRemaining:0,speed:0,heading:0,steer:0,lap:1,lapTime:0,best:Infinity,checkpoint:0,lastT:.005,offroad:false};
 function updateStartLights(){
   const waiting=state.startRemaining>0,green=state.started&&!waiting;
@@ -164,7 +178,7 @@ function updateStartLights(){
 }
 function beginCountdown(){state.startRemaining=5;state.goRemaining=0;keys.clear();updateStartLights();}
 const keys=new Set();let audio,osc,gain,soundEnabled=false;
-function reset(full=false){const t=full?.005:Math.max(0,nearest(player.position.x,player.position.z).index/samples-.004);player.position.copy(curve.getPointAt(t));const tangent=curve.getTangentAt(t);state.heading=Math.atan2(tangent.x,tangent.z);state.speed=0;state.steer=0;state.lastT=t;player.rotation.y=state.heading;if(full){state.lap=1;state.lapTime=0;state.checkpoint=0;state.finished=false;rivals.forEach((r,i)=>r.t=.09+i*.07);if(state.started)beginCountdown();}$('notice').textContent='FIND YOUR LINE.';}
+function reset(full=false){const t=full||state.startRemaining>0?gridT:Math.max(0,nearest(player.position.x,player.position.z).index/samples-.004);player.position.copy(curve.getPointAt(t));const tangent=curve.getTangentAt(t);state.heading=Math.atan2(tangent.x,tangent.z);state.speed=0;state.steer=0;state.lastT=t;player.rotation.y=state.heading;player.userData.body.rotation.z=0;if(full){state.lap=1;state.lapTime=0;state.checkpoint=0;state.finished=false;rivals.forEach(r=>{r.t=gridT;r.speed=0;positionRival(r);});if(state.started)beginCountdown();}$('notice').textContent='FIND YOUR LINE.';}
 reset(true);
 // Carry existing players' records forward from the original game name.
 try{const savedBest=Number(localStorage.getItem('babuta-best')??localStorage.getItem('apex-best'));if(Number.isFinite(savedBest)&&savedBest>0){state.best=savedBest;localStorage.setItem('babuta-best',String(savedBest));}}catch{}
@@ -178,7 +192,7 @@ function showMenu(screen){
   const focusTarget={welcome:'start',options:'options-title',about:'about-title',garage:`bike-option-${selectedBike}`};
   $(focusTarget[screen]).focus();
 }
-function start(){if(state.started||state.screen!=='garage')return;state.started=true;state.screen='race';beginCountdown();$('bike-selection').classList.add('hidden');document.body.classList.remove('menu-open');$('game').setAttribute('tabindex','-1');$('game').focus();}
+function start(){if(state.started||state.screen!=='garage')return;state.started=true;state.screen='race';reset(true);$('bike-selection').classList.add('hidden');document.body.classList.remove('menu-open');$('game').setAttribute('tabindex','-1');$('game').focus();}
 function pause(force){if(!state.started||state.finished)return;state.paused=force??!state.paused;$('pause-overlay').classList.toggle('hidden',!state.paused);$('pause').textContent=state.paused?'▷':'Ⅱ';keys.clear();}
 $('start').onclick=()=>showMenu('garage');
 $('open-options').onclick=()=>showMenu('options');$('open-about').onclick=()=>showMenu('about');
@@ -235,11 +249,11 @@ function frame(now){
   if(state.started&&!state.paused&&!state.finished){
     if(waiting){
       state.startRemaining=Math.max(0,state.startRemaining-dt);
-      if(state.startRemaining<1e-9){state.startRemaining=0;state.goRemaining=1.5;}
+      if(state.startRemaining<1e-9){state.startRemaining=0;state.goRemaining=1.5;state.speed=6;for(const r of rivals)r.speed=6;}
     }else state.goRemaining=Math.max(0,state.goRemaining-dt);
   }
   updateStartLights();
-  const active=state.started&&!state.paused&&!state.finished&&!waiting;
+  const active=state.started&&!state.paused&&!state.finished&&state.startRemaining===0;
   if(active){
     state.lapTime+=dt;const nearestRoad=nearest(player.position.x,player.position.z);state.offroad=nearestRoad.distance>roadWidth/2;
     const throttle=keys.has('ArrowUp'),brake=keys.has('ArrowDown');
@@ -263,9 +277,9 @@ function frame(now){
     }
     state.lastT=t;
     $('notice').textContent=state.offroad?'OFF ROAD · EASE BACK ONTO THE ASPHALT':state.speed>45?'KEEP CHASING THE HORIZON.':'FIND YOUR LINE.';
-    for(const r of rivals)r.t=(r.t+r.speed*dt/length)%1;
+    for(const r of rivals){r.speed=Math.min(r.maxSpeed,r.speed+10*dt);r.t=(r.t+r.speed*dt/length)%1;}
   }
-  for(const r of rivals){r.bike.position.copy(curve.getPointAt(r.t));const t=curve.getTangentAt(r.t);r.bike.position.x+=t.z*2;r.bike.position.z-=t.x*2;r.bike.rotation.y=Math.atan2(t.x,t.z);const next=curve.getTangentAt((r.t+.005)%1);r.bike.userData.body.rotation.z=THREE.MathUtils.clamp((next.x-t.x)*-10,-.4,.4);}
+  for(const r of rivals)positionRival(r);
   const forward=new THREE.Vector3(Math.sin(state.heading),0,Math.cos(state.heading));
   const side=new THREE.Vector3(forward.z,0,-forward.x);
   desiredCamera.copy(player.position).addScaledVector(forward,-8.8-state.speed*.045).addScaledVector(side,state.started?0:2.5);desiredCamera.y=4.3+state.speed*.012;
