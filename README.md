@@ -1,0 +1,32 @@
+# APEX — Desert Run
+
+A browser-based 3D motorcycle game built with Three.js and Vite. Procedural scenery and bike models require no downloaded image assets.
+
+## Project documentation
+
+- [AGENTS.md](AGENTS.md): guidance for coding agents, source layout, and verification rules.
+- [INSTRUCTIONS.md](INSTRUCTIONS.md): game behavior, bike stats, controls, architecture, and current project context.
+
+## Play locally
+
+```sh
+npm install
+npm run dev
+```
+
+Open the local URL printed by Vite. On Windows PowerShell, use `npm.cmd` if script execution policy blocks `npm`.
+
+Choose one of three bikes before riding: the balanced red APEX R600, agile teal SWIFT S400, or fast gold NOVA X900. Click a card or use left/right arrows (or 1/2/3), then click **Ride this bike** or press Enter. Each bike has its own appearance, acceleration, handling, and top speed.
+
+- **Up arrow:** accelerate
+- **Down arrow:** brake
+- **Left / right arrows:** steer
+- **R:** return to the nearest part of the road
+- **Space / Escape / P:** pause or resume
+- **Enter:** start
+
+Complete three laps of the circuit. Best lap time is saved locally in your browser. Leaving the asphalt slows the bike. Touch controls are included for mobile devices. Engine sound is optional; use the sound button in the upper right.
+
+`npm run build` creates a production build in `dist/`. `npm run preview` serves that build.
+
+`npm test` checks the actual game loop with a simulated renderer: acceleration, steering, braking, pause, reset, lap completion, and replay. This does not replace visual testing in a WebGL browser.

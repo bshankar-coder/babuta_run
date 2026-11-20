@@ -1,0 +1,103 @@
+# APEX - Desert Run: project context
+
+This document describes the implemented game so future contributors can continue
+without the original conversation. Agent working rules live in [AGENTS.md](AGENTS.md).
+The quick start lives in [README.md](README.md).
+
+## User requirements and current state
+
+The original request was a playable 3D bike racing game controlled with arrow keys.
+The next feature added an opening bike selection screen with exactly three options.
+The user then requested stopping the development server; it was stopped.
+
+The project is implemented locally. No hosted deployment has been configured.
+The latest gameplay smoke test and production build passed after bike selection
+was added. Browser visual verification was unavailable in that session.
+
+## Player flow
+
+1. Open the game and choose a bike on the garage screen. APEX R600 is selected by
+   default. Click a card, use left/right arrows, or press 1, 2, or 3 to select.
+2. Click **Ride this bike** or press Enter to start. Pressing the accelerator while
+   still choosing a bike does not start the game.
+3. Drive around Red Rock Circuit and complete three laps. Leaving the asphalt slows
+   the bike; straying far from the road automatically returns it to the circuit.
+4. Pause and resume as needed. The result screen shows the best lap and offers
+   **Ride again**. Replay retains the chosen bike; the current game does not offer
+   bike switching during a ride.
+
+## Bikes
+
+| Bike | Appearance | Top speed | Acceleration parameter | Handling multiplier |
+| --- | --- | --- | --- | --- |
+| APEX R600 | Red body, light suit | 219.6 km/h (card: 220) | 12 | 1.00 |
+| SWIFT S400 | Teal body, pale green suit | 194.4 km/h (card: 194) | 14 | 1.24 |
+| NOVA X900 | Gold body, dark suit | 237.6 km/h (card: 238) | 10.8 | 0.90 |
+
+These are arcade physics parameters, not specifications of real motorcycles.
+Internal speed is in meters per second; the HUD multiplies it by 3.6. Acceleration
+parameters are applied before drag and off-road penalties. Fairing width and
+windscreen height also vary between the three player bike options.
+
+## Controls
+
+| Input | Action |
+| --- | --- |
+| Left/right arrows before starting | Select a bike, wrapping through the three options |
+| 1 / 2 / 3 before starting | Select the corresponding bike |
+| Enter before starting | Confirm selection and start |
+| Up arrow during a ride | Accelerate |
+| Down arrow during a ride | Brake to a stop; there is no reverse gear |
+| Left/right arrows during a ride | Steer |
+| R | Return to the nearest road position and stop |
+| Space / Escape / P | Pause or resume during a ride |
+| On-screen arrows | Touch driving controls on devices with coarse pointers |
+| Sound button | Enable or mute the synthesized engine sound |
+| Fullscreen button | Toggle browser fullscreen when supported |
+
+Losing browser focus clears held keys and pauses an active ride. Engine sound is
+off by default and requires a user interaction to initialize browser audio.
+
+## Implementation details
+
+- `src/main.js` creates the renderer, scene, terrain, rock formations, cacti, road,
+  start gate, motorcycles, rivals, and chase camera procedurally.
+- A closed `CatmullRomCurve3` supplies the track. Road geometry, AI rider positions,
+  nearest-road lookup, lap checkpoints, and minimap use this shared curve.
+- The player steers freely in world coordinates. Rivals follow the curve. There is
+  no implemented bike-to-bike or scenery collision system.
+- Three sequential checkpoints and a subsequent crossing of the track wrap count
+  a lap. The race ends after three laps.
+- `bikeOptions` defines appearance and physics; `selectBike()` applies appearance,
+  updates selected UI state, and refuses changes once the ride starts.
+- `state` tracks the ride, speed, heading, steering, laps, timing, and checkpoints.
+  `reset(true)` resets the race; `reset()` returns the player to nearby asphalt.
+- `frame()` handles movement, rivals, camera, audio, HUD, and rendering. Movement
+  stops while paused or finished.
+- Best lap time is stored under `apex-best` in browser local storage. It is shared
+  across bike choices. Storage access is wrapped to tolerate unavailable storage.
+- Inline SVG supplies the selection card illustrations. The 3D scene needs no
+  external image downloads. Google Fonts is requested by CSS, with local fallbacks.
+- The game has no backend, authentication, multiplayer, or remote score service.
+
+## Running and validating
+
+Install dependencies with `npm.cmd ci`, then use `npm.cmd run dev` when a local
+preview is needed. Vite normally serves `http://127.0.0.1:5173/`; use the URL it
+actually prints if that port is occupied. Stop the owned server with Ctrl+C.
+
+`npm.cmd test` runs `tests/smoke.mjs`. It executes the game module in a Node VM with
+real Three.js geometry and mocked browser/rendering interfaces. It checks bike
+selection, keyboard navigation, model colors and selected stats, the start gate,
+movement, steering, braking, pause, reset, lap completion, best-lap recording,
+replay, and blocking bike changes during a ride. The harness strips imports from
+`main.js`; update it if the application is split into additional JavaScript modules.
+
+`npm.cmd run build` produces `dist/`. Vite currently reports a bundle-size advisory
+because Three.js is included; this does not fail the build. `npm.cmd run preview`
+serves the production build.
+
+For browser QA, check all three selections, keyboard and pointer confirmation,
+driving after selection, pause/resume, reset, replay, and narrow-screen scrolling.
+Confirm that no keys remain held across the selection-to-driving transition.
+Build and smoke-test success do not establish visual or audio correctness.

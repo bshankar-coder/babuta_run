@@ -1,0 +1,217 @@
+import * as THREE from 'three';
+import './style.css';
+import './selection.css';
+
+const $ = (id) => document.getElementById(id);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color('#ded8bd');
+scene.fog = new THREE.FogExp2('#ded8bd', 0.0032);
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.25;
+renderer.domElement.className = 'webgl';
+$('game').append(renderer.domElement);
+const camera = new THREE.PerspectiveCamera(54, innerWidth / innerHeight, .1, 1400);
+scene.add(new THREE.HemisphereLight('#ffeed2', '#8e8a68', 2.6));
+const sun = new THREE.DirectionalLight('#fff1cd', 3.4);
+sun.position.set(-100, 160, 50); sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -100, right: 100, top: 100, bottom: -100, near: 1, far: 450 });
+sun.shadow.bias = -.0005; scene.add(sun, sun.target);
+const mat = (color, roughness = .9) => new THREE.MeshStandardMaterial({ color, roughness });
+const sand = mat('#c5ad79'), asphalt = mat('#555b51'), white = mat('#ede7ca'), red = mat('#c85b39');
+function mesh(geo, material, x = 0, y = 0, z = 0, parent = scene) {
+  const obj = new THREE.Mesh(geo, material); obj.position.set(x, y, z); obj.castShadow = true; obj.receiveShadow = true; parent.add(obj); return obj;
+}
+const ground = mesh(new THREE.PlaneGeometry(4000, 4000), sand); ground.rotation.x = -Math.PI / 2;
+// One closed spline is shared by the road, AI riders, lap gates and minimap.
+const curve = new THREE.CatmullRomCurve3([
+  new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0, 130), new THREE.Vector3(-75, 0, 230),
+  new THREE.Vector3(-200, 0, 230), new THREE.Vector3(-285, 0, 130), new THREE.Vector3(-260, 0, -10),
+  new THREE.Vector3(-325, 0, -120), new THREE.Vector3(-225, 0, -235), new THREE.Vector3(-85, 0, -245),
+  new THREE.Vector3(30, 0, -160), new THREE.Vector3(70, 0, -70)
+], true, 'catmullrom', .45);
+const samples = 900, roadWidth = 13.5, points = curve.getSpacedPoints(samples), length = curve.getLength();
+$('track-length').textContent = `${(length / 1000).toFixed(1)} KM`;
+function strip(inner, outer, material, height = .025) {
+  const vertices = [], indices = [];
+  for (let i = 0; i <= samples; i++) {
+    const p = points[i], t = curve.getTangentAt(i / samples), n = new THREE.Vector3(t.z, 0, -t.x);
+    for (const offset of [inner, outer]) vertices.push(p.x + n.x * offset, height, p.z + n.z * offset);
+    if (i < samples) { const a = i * 2; indices.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));g.setIndex(indices);g.computeVertexNormals();
+  const m = mesh(g, material); m.castShadow = false; return m;
+}
+strip(-roadWidth / 2 - 2, roadWidth / 2 + 2, mat('#b6a17b'), .015);
+strip(-roadWidth / 2, roadWidth / 2, asphalt, .035);
+strip(-6.36, -6.22, white, .045); strip(6.22, 6.36, white, .045);
+for (let i = 0; i < samples; i += 6) {
+  const p = points[i], t = curve.getTangentAt(i / samples), angle = Math.atan2(t.x, t.z);
+  const dash = mesh(new THREE.BoxGeometry(.13, .012, 3.3), white, p.x, .055, p.z);dash.rotation.y = angle;dash.castShadow = false;
+  if (i % 12 === 0) for (const side of [-1, 1]) {
+    const post = mesh(new THREE.BoxGeometry(.14, .9, .14), white, p.x + t.z * 8 * side, .45, p.z - t.x * 8 * side);post.rotation.y = angle;
+    const reflector = mesh(new THREE.BoxGeometry(.18, .12, .18), red, post.position.x, .78, post.position.z); reflector.rotation.y = angle;
+  }
+}
+// Subtle asphalt grain, generated locally so the game needs no external image assets.
+const textureCanvas = document.createElement('canvas'); textureCanvas.width = textureCanvas.height = 128;
+const tx = textureCanvas.getContext('2d');let seed = 173;
+function random(){ seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; }
+const pixels = tx.createImageData(128, 128);
+for(let i=0;i<pixels.data.length;i+=4){const v=105+random()*35;pixels.data[i]=v;pixels.data[i+1]=v;pixels.data[i+2]=v;pixels.data[i+3]=255;}tx.putImageData(pixels,0,0);
+const grain = new THREE.CanvasTexture(textureCanvas);grain.wrapS=grain.wrapT=THREE.RepeatWrapping;grain.repeat.set(300,300);sand.map=grain;
+const rockMaterials = ['#af8061','#ba8c65','#c39870','#b68b67','#d0a87c'].map(c=>mat(c));
+const rockGeo = new THREE.DodecahedronGeometry(1, 0);
+function nearest(x, z) {
+  let best = Infinity, index = 0;
+  for(let i=0;i<samples;i++){const d=(points[i].x-x)**2+(points[i].z-z)**2;if(d<best){best=d;index=i;}}
+  return { distance: Math.sqrt(best), index, p: points[index] };
+}
+for (let i = 0; i < 450; i++) {
+  const x = random() * 1700 - 1000, z = random() * 1500 - 700;
+  if(nearest(x,z).distance < 20) continue;
+  const size = random() < .17 ? 14 + random()*38 : 1 + random()*5;
+  const rock = mesh(rockGeo, rockMaterials[i%5],x,size*.35-1,z);
+  rock.scale.set(size*(1+random()),size*(.6+random()*.8),size*(.7+random()));rock.rotation.set(random()*.2,random()*6,random()*.15);
+}
+// Layered mesas form a broad, low-poly desert skyline.
+for (let i=0;i<38;i++) {
+  const a=i/38*Math.PI*2, radius=650+random()*250, h=45+random()*100;
+  const mountain=mesh(new THREE.CylinderGeometry(15+random()*30,70+random()*90,h,5+Math.floor(random()*3)),rockMaterials[i%5],Math.cos(a)*radius-100,h*.42,Math.sin(a)*radius);
+  mountain.rotation.y=random()*6; mountain.castShadow=false;
+  mesh(new THREE.CylinderGeometry(18,27,h*.12,6),rockMaterials[(i+1)%5],mountain.position.x,h*.95,mountain.position.z);
+}
+const cactusMat = mat('#727e4c');
+function cactus(x,z,scale){
+ const group=new THREE.Group();group.position.set(x,0,z);group.scale.setScalar(scale);scene.add(group);
+ mesh(new THREE.CylinderGeometry(.23,.28,3.7,7),cactusMat,0,1.85,0,group);
+ for(const side of [-1,1]){const arm=mesh(new THREE.CylinderGeometry(.16,.18,.9,6),cactusMat,side*.5,side===1?2:1.3,0,group);arm.rotation.z=Math.PI/2;mesh(new THREE.CylinderGeometry(.16,.18,1.2,6),cactusMat,side*.9,side===1?2.5:1.8,0,group);}
+}
+for(let i=0;i<160;i++){const x=random()*950-620,z=random()*850-420;if(nearest(x,z).distance>15)cactus(x,z,.6+random()*1.3);}
+// Start / finish stripe.
+const startP=curve.getPointAt(.025), startT=curve.getTangentAt(.025), startAngle=Math.atan2(startT.x,startT.z);
+const startGroup=new THREE.Group();startGroup.position.copy(startP);startGroup.rotation.y=startAngle;scene.add(startGroup);
+for(let x=0;x<16;x++)for(let z=0;z<3;z++)mesh(new THREE.BoxGeometry(.8,.015,.8),(x+z)%2?asphalt:white,(x-7.5)*.8,.06,(z-1)*.8,startGroup);
+function labelTexture(text){const c=document.createElement('canvas');c.width=512;c.height=128;const ctx=c.getContext('2d');ctx.fillStyle='#313a30';ctx.fillRect(0,0,512,128);ctx.fillStyle='#f1e8d4';ctx.font='bold italic 70px Arial';ctx.textAlign='center';ctx.fillText(text,256,90);return new THREE.CanvasTexture(c);}
+const gate=new THREE.Group();gate.position.copy(startP);gate.rotation.y=startAngle;scene.add(gate);
+for(const side of [-1,1])mesh(new THREE.BoxGeometry(.28,7,.28),mat('#575e4e'),side*8,3.5,0,gate);
+mesh(new THREE.BoxGeometry(16.5,1.4,.25),new THREE.MeshStandardMaterial({map:labelTexture('APEX / DESERT RUN')}),0,6.9,0,gate);
+
+function bike(color = '#e74c2b', riderColor = '#e8dfc8') {
+  const root=new THREE.Group(), body=new THREE.Group();root.add(body);
+  const paint=mat(color,.35), black=mat('#242a27',.65), metal=mat('#9a9f97',.4), suit=mat(riderColor), visor=mat('#253b3a',.15);
+  for(const z of [-.88,.91]){
+    const wheel=mesh(new THREE.TorusGeometry(.39,.12,9,24),black,0,.5,z,body);wheel.rotation.y=Math.PI/2;
+    const hub=mesh(new THREE.CylinderGeometry(.27,.27,.12,16),metal,0,.5,z,body);hub.rotation.z=Math.PI/2;
+    for(const side of [-1,1]){const fork=mesh(new THREE.CylinderGeometry(.045,.045,.8,7),metal,side*.15,.84,z-.08,body);fork.rotation.x=-.2;}
+  }
+  const tank=mesh(new THREE.SphereGeometry(.49,14,10),paint,0,1.12,.14,body);tank.scale.set(.7,.7,1.18);
+  const fairing=mesh(new THREE.SphereGeometry(.5,12,8),paint,0,.95,.65,body);fairing.scale.set(.69,1.05,.75);fairing.rotation.x=-.4;
+  const tail=mesh(new THREE.BoxGeometry(.42,.22,.72),paint,0,1.04,-.72,body);tail.rotation.x=-.13;
+  mesh(new THREE.BoxGeometry(.4,.11,.6),black,0,1.2,-.45,body);
+  const screen=mesh(new THREE.SphereGeometry(.35,12,8),new THREE.MeshStandardMaterial({color:'#748e85',transparent:true,opacity:.7,roughness:.2}),0,1.4,.72,body);screen.scale.set(.8,.8,.45);screen.rotation.x=-.6;
+  mesh(new THREE.BoxGeometry(.25,.09,.06),mat('#ff3c25'),0,1.1,-1.08,body);
+  const torso=mesh(new THREE.CapsuleGeometry(.22,.44,5,10),suit,0,1.61,-.22,body);torso.rotation.x=.7;
+  const helmet=mesh(new THREE.SphereGeometry(.25,14,12),paint,0,1.96,.12,body);helmet.scale.set(.88,1,1.08);
+  const face=mesh(new THREE.SphereGeometry(.24,12,8),visor,0,1.98,.22,body);face.scale.set(.84,.47,.68);
+  for(const side of [-1,1]){
+    const arm=mesh(new THREE.CapsuleGeometry(.085,.48,4,8),suit,side*.29,1.51,.2,body);arm.rotation.x=1.05;arm.rotation.z=side*.25;
+    mesh(new THREE.SphereGeometry(.1,8,6),black,side*.34,1.37,.48,body);
+    const leg=mesh(new THREE.CapsuleGeometry(.13,.43,4,8),black,side*.3,1.0,-.25,body);leg.rotation.x=-.55;
+    mesh(new THREE.BoxGeometry(.17,.17,.35),black,side*.29,.65,-.42,body);
+  }
+  const exhaust=mesh(new THREE.CylinderGeometry(.1,.12,.75,9),metal,.32,.67,-.55,body);exhaust.rotation.x=Math.PI/2;
+  Object.assign(root.userData,{body,paint,suit,fairing,screen});scene.add(root);return root;
+}
+const player=bike();
+const bikeOptions = [
+  {name:'APEX R600',color:'#e74c2b',suit:'#e8dfc8',maxSpeed:61,acceleration:12,handling:1,fairingWidth:.69,screenHeight:.8},
+  {name:'SWIFT S400',color:'#527e78',suit:'#d9e1ce',maxSpeed:54,acceleration:14,handling:1.24,fairingWidth:.53,screenHeight:.55},
+  {name:'NOVA X900',color:'#c59736',suit:'#343b33',maxSpeed:66,acceleration:10.8,handling:.9,fairingWidth:.82,screenHeight:1},
+];
+let selectedBike=0;
+function selectBike(index){
+  if(state.started)return;
+  selectedBike=(index+bikeOptions.length)%bikeOptions.length;
+  const option=bikeOptions[selectedBike];
+  player.userData.paint.color.set(option.color);player.userData.suit.color.set(option.suit);
+  player.userData.fairing.scale.x=option.fairingWidth;player.userData.screen.scale.y=option.screenHeight;
+  bikeOptions.forEach((_,i)=>{const button=$(`bike-option-${i}`);button.classList.toggle('selected',i===selectedBike);button.setAttribute('aria-pressed',String(i===selectedBike));});
+  $('selected-bike-name').textContent=`${option.name} SELECTED`;
+}
+const rivals=[{bike:bike('#b6b69c','#39453c'),t:.09,speed:23},{bike:bike('#e8bc60','#514d42'),t:.14,speed:26},{bike:bike('#587e77','#e5ddc5'),t:.23,speed:29}];
+const state={started:false,paused:false,finished:false,speed:0,heading:0,steer:0,lap:1,lapTime:0,best:Infinity,checkpoint:0,lastT:.005,offroad:false};
+const keys=new Set();let audio,osc,gain,soundEnabled=false;
+function reset(full=false){const t=full?.005:Math.max(0,nearest(player.position.x,player.position.z).index/samples-.004);player.position.copy(curve.getPointAt(t));const tangent=curve.getTangentAt(t);state.heading=Math.atan2(tangent.x,tangent.z);state.speed=0;state.steer=0;state.lastT=t;player.rotation.y=state.heading;if(full){state.lap=1;state.lapTime=0;state.checkpoint=0;state.finished=false;rivals.forEach((r,i)=>r.t=.09+i*.07);}$('notice').textContent='FIND YOUR LINE.';}
+reset(true);
+let savedBest;try{savedBest=Number(localStorage.getItem('apex-best'));if(savedBest>0)state.best=savedBest;}catch{}
+function formatTime(t,html=false){const m=String(Math.floor(t/60)).padStart(2,'0'),s=String(Math.floor(t%60)).padStart(2,'0'),c=String(Math.floor(t*100)%100).padStart(2,'0');return html?`${m}:${s}<span>.${c}</span>`:`${m}:${s}.${c}`;}
+function start(){if(state.started)return;state.started=true;keys.clear();$('bike-selection').classList.add('hidden');$('intro').classList.add('dismissed');$('confirm-bike').blur();}
+function pause(force){if(!state.started||state.finished)return;state.paused=force??!state.paused;$('pause-overlay').classList.toggle('hidden',!state.paused);$('pause').textContent=state.paused?'▷':'Ⅱ';keys.clear();}
+$('start').onclick=start;$('pause').onclick=()=>pause();$('resume').onclick=()=>{if(state.finished){reset(true);$('pause-title').textContent='RIDE PAUSED.';$('pause-copy').textContent='The horizon can wait.';$('resume').textContent='BACK TO THE ROAD';$('pause-overlay').classList.add('hidden');}else pause(false);};
+bikeOptions.forEach((_,i)=>{$(`bike-option-${i}`).onclick=()=>selectBike(i);});
+$('confirm-bike').onclick=start;
+addEventListener('keydown',e=>{
+  if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key))e.preventDefault();
+  if(!state.started){
+    if(e.key==='ArrowLeft'||e.key==='ArrowRight'){selectBike(selectedBike+(e.key==='ArrowRight'?1:-1));$(`bike-option-${selectedBike}`).focus();}
+    if(['1','2','3'].includes(e.key))selectBike(Number(e.key)-1);
+    if(e.key==='Enter'){e.preventDefault();start();}
+    return;
+  }
+  keys.add(e.key);if(!e.repeat&&(e.key==='Escape'||e.key==='p'||e.key===' '))pause();if(e.key.toLowerCase()==='r')reset(state.finished);
+});
+addEventListener('keyup',e=>keys.delete(e.key));addEventListener('blur',()=>{keys.clear();if(state.started&&!state.paused)pause(true);});
+document.querySelectorAll('[data-key]').forEach(button=>{button.addEventListener('pointerdown',e=>{e.preventDefault();button.setPointerCapture(e.pointerId);keys.add(button.dataset.key);start();});for(const event of ['pointerup','pointercancel','lostpointercapture'])button.addEventListener(event,()=>keys.delete(button.dataset.key));});
+$('fullscreen').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen();}catch{}};
+$('sound').onclick=async()=>{soundEnabled=!soundEnabled;if(!audio){audio=new AudioContext();osc=audio.createOscillator();gain=audio.createGain();osc.type='sawtooth';osc.connect(gain);gain.connect(audio.destination);gain.gain.value=0;osc.start();}await audio.resume();$('sound').setAttribute('aria-label',soundEnabled?'Mute engine sound':'Enable engine sound');$('sound').innerHTML=soundEnabled?'<svg viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4zM15 8q6 4 0 8m3-11q9 7 0 14"/></svg>':'<svg viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4zM15 9l6 6m0-6-6 6"/></svg>';};
+const map=$('minimap').getContext('2d');
+function mapPoint(p){return {x:25+(p.x+340)/430*190,y:15+(p.z+270)/540*130};}
+function drawMap(){map.clearRect(0,0,240,160);map.lineWidth=5;map.strokeStyle='#878b7670';map.lineJoin='round';map.beginPath();points.forEach((p,i)=>{const q=mapPoint(p);if(i===0)map.moveTo(q.x,q.y);else map.lineTo(q.x,q.y);});map.closePath();map.stroke();map.lineWidth=1;map.strokeStyle='#e5dfc9';map.stroke();for(const r of rivals){const q=mapPoint(r.bike.position);map.fillStyle='#7d846c';map.beginPath();map.arc(q.x,q.y,2.5,0,Math.PI*2);map.fill();}const q=mapPoint(player.position);map.fillStyle='#ed542e';map.strokeStyle='#f9f1dd';map.lineWidth=2;map.beginPath();map.arc(q.x,q.y,5,0,Math.PI*2);map.fill();map.stroke();}
+const cameraTarget = new THREE.Vector3(), desiredCamera=new THREE.Vector3();let last=performance.now(),hudTimer=0;
+function frame(now){
+  requestAnimationFrame(frame);const dt=Math.min((now-last)/1000,.05);last=now;
+  const active=state.started&&!state.paused&&!state.finished;
+  if(active){
+    state.lapTime+=dt;const nearestRoad=nearest(player.position.x,player.position.z);state.offroad=nearestRoad.distance>roadWidth/2;
+    const throttle=keys.has('ArrowUp'),brake=keys.has('ArrowDown');
+    const bikeSpec=bikeOptions[selectedBike];
+    state.speed+=((throttle?bikeSpec.acceleration:0)-(brake?25:0)-1.1-state.speed*.022-(state.offroad?7:0))*dt;
+    state.speed=THREE.MathUtils.clamp(state.speed,0,state.offroad?26:bikeSpec.maxSpeed);
+    const steer=(keys.has('ArrowLeft')?1:0)-(keys.has('ArrowRight')?1:0);
+    state.steer=THREE.MathUtils.damp(state.steer,steer,7,dt);
+    state.heading+=state.steer*(.55+state.speed*.009)*bikeSpec.handling*Math.min(state.speed/6,1)*dt;
+    player.position.x+=Math.sin(state.heading)*state.speed*dt;player.position.z+=Math.cos(state.heading)*state.speed*dt;
+    if(nearestRoad.distance>65){reset();$('notice').textContent='BACK ON TRACK';}
+    player.rotation.y=state.heading;player.userData.body.rotation.z=THREE.MathUtils.damp(player.userData.body.rotation.z,-state.steer*.4*Math.min(state.speed/20,1),8,dt);
+    const t=nearestRoad.index/samples;
+    if(state.checkpoint===0&&t>.22&&t<.3)state.checkpoint=1;
+    if(state.checkpoint===1&&t>.47&&t<.55)state.checkpoint=2;
+    if(state.checkpoint===2&&t>.72&&t<.8)state.checkpoint=3;
+    if(state.checkpoint===3&&state.lastT>.9&&t<.05){
+      state.best=Math.min(state.best,state.lapTime);try{localStorage.setItem('apex-best',String(state.best));}catch{}
+      state.lapTime=0;state.checkpoint=0;state.lap++;
+      if(state.lap>3){state.finished=true;state.speed=0;$('pause-title').textContent='HORIZON CHASED.';$('pause-copy').textContent=`Three laps. One great ride. Best lap: ${formatTime(state.best)}`;$('resume').textContent='RIDE AGAIN';$('pause-overlay').classList.remove('hidden');}
+    }
+    state.lastT=t;
+    $('notice').textContent=state.offroad?'OFF ROAD · EASE BACK ONTO THE ASPHALT':state.speed>45?'KEEP CHASING THE HORIZON.':'FIND YOUR LINE.';
+    for(const r of rivals)r.t=(r.t+r.speed*dt/length)%1;
+  }
+  for(const r of rivals){r.bike.position.copy(curve.getPointAt(r.t));const t=curve.getTangentAt(r.t);r.bike.position.x+=t.z*2;r.bike.position.z-=t.x*2;r.bike.rotation.y=Math.atan2(t.x,t.z);const next=curve.getTangentAt((r.t+.005)%1);r.bike.userData.body.rotation.z=THREE.MathUtils.clamp((next.x-t.x)*-10,-.4,.4);}
+  const forward=new THREE.Vector3(Math.sin(state.heading),0,Math.cos(state.heading));
+  const side=new THREE.Vector3(forward.z,0,-forward.x);
+  desiredCamera.copy(player.position).addScaledVector(forward,-8.8-state.speed*.045).addScaledVector(side,state.started?0:2.5);desiredCamera.y=4.3+state.speed*.012;
+  camera.position.lerp(desiredCamera,1-Math.exp(-dt*5));cameraTarget.copy(player.position).addScaledVector(forward,10+state.speed*.13);cameraTarget.y=1.2;camera.lookAt(cameraTarget);camera.fov=THREE.MathUtils.damp(camera.fov,54+state.speed*.13,2,dt);camera.updateProjectionMatrix();
+  sun.position.set(player.position.x-100,160,player.position.z+50);sun.target.position.copy(player.position);
+  if(audio){osc.frequency.setTargetAtTime(35+state.speed*2.3+(keys.has('ArrowUp')?10:0),audio.currentTime,.1);gain.gain.setTargetAtTime(soundEnabled&&active?.018:0,audio.currentTime,.15);}
+  hudTimer+=dt;if(hudTimer>.06){hudTimer=0;$('speed').textContent=String(Math.round(state.speed*3.6)).padStart(3,'0');$('gear').textContent=state.speed<1?'N':Math.min(6,1+Math.floor(state.speed/11));$('rpm-fill').style.width=`${state.speed<1?5:20+((state.speed%11)/11)*70}%`;$('time').innerHTML=formatTime(state.lapTime,true);$('best').textContent=Number.isFinite(state.best)?formatTime(state.best):'— — : — —';$('lap').innerHTML=`${String(Math.min(state.lap,3)).padStart(2,'0')} <small>/ 03</small>`;drawMap();}
+  renderer.render(scene,camera);
+}
+camera.position.copy(player.position).add(new THREE.Vector3(3,4,-9));
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
+requestAnimationFrame(frame);$('loading').style.opacity=0;setTimeout(()=>$('loading').remove(),650);

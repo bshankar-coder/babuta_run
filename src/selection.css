@@ -1,0 +1,52 @@
+#bike-selection {
+  position: fixed; inset: 0; z-index: 5; overflow-y: auto;
+  display: flex; flex-direction: column; justify-content: center;
+  padding: 48px max(24px, calc((100vw - 1100px) / 2));
+  background: linear-gradient(140deg, #f0eadceF, #e6ddcceF);
+  backdrop-filter: blur(14px);
+}
+.bike-symbols { position: absolute; width: 0; height: 0; overflow: hidden; }
+.selection-heading { text-align: center; }
+.selection-heading .eyebrow { font-size: 12px; }
+.selection-heading h2 { font: 800 clamp(38px, 5.5vw, 72px)/1 'Barlow Condensed', Impact, sans-serif; margin: 18px 0 12px; }
+.selection-heading em { color: #e7512c; font-style: normal; }
+.selection-heading p { font-size: 16px; color: #666d5e; margin: 0 0 32px; }
+.bike-options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
+.bike-option {
+  display: flex; flex-direction: column; text-align: left; min-width: 0;
+  border: 2px solid #b9baa880; border-radius: 8px; padding: 22px;
+  color: #30382f; background: #f5f0e780;
+  transition: border-color .2s, background .2s, transform .2s;
+}
+.bike-option:hover { transform: translateY(-4px); background: #faf6ed; }
+.bike-option.selected { border-color: var(--bike-color); background: #fcf8ef; box-shadow: 0 8px 32px #4d432411; }
+.bike-category { display: flex; justify-content: space-between; font-size: 12px; letter-spacing: 1.6px; font-weight: 600; }
+.selection-check { color: var(--bike-color); visibility: hidden; }
+.selected .selection-check { visibility: visible; }
+.bike-illustration { width: 100%; height: 155px; margin: 18px 0; color: var(--bike-color); }
+.bike-name { font: 700 32px 'Barlow Condensed', Impact, sans-serif; }
+.bike-description { font-size: 14px; line-height: 1.5; color: #717667; margin-top: 8px; min-height: 42px; }
+.bike-specs { display: flex; justify-content: space-between; gap: 10px; border-top: 1px solid #b1b6a350; margin-top: 22px; padding-top: 18px; }
+.bike-specs > span { display: flex; flex-direction: column; font-size: 11px; letter-spacing: 1px; color: #777e6c; }
+.bike-specs strong { margin-top: 7px; color: #343c30; font-size: 16px; letter-spacing: 0; }
+.bike-specs small { font-size: 10px; font-weight: 500; }
+.selection-bottom { display: flex; align-items: center; flex-direction: column; gap: 15px; margin-top: 28px; }
+#selected-bike-name { font-size: 12px; letter-spacing: 1.5px; color: #59664e; font-weight: 600; }
+#confirm-bike { font-size: 14px; min-width: 230px; }
+.selection-help { font-size: 12px; color: #787e6b; letter-spacing: 1px; }
+@media (max-width: 700px) {
+  #bike-selection { justify-content: flex-start; padding: 30px 20px; }
+  .selection-heading .eyebrow { font-size: 10px; }
+  .selection-heading p { font-size: 14px; margin-bottom: 22px; }
+  .bike-options { grid-template-columns: 1fr; gap: 12px; }
+  .bike-option { padding: 16px 18px; position: relative; }
+  .bike-illustration { position: absolute; right: 12px; top: 25px; width: 120px; height: 85px; margin: 0; }
+  .bike-name { font-size: 25px; margin-top: 12px; }
+  .bike-description { max-width: calc(100% - 125px); font-size: 13px; min-height: 38px; }
+  .bike-specs { margin-top: 12px; padding-top: 12px; }
+  .selection-bottom { margin-top: 22px; }
+}
+@media (max-height: 760px) and (min-width: 701px) {
+  #bike-selection { justify-content: flex-start; padding-top: 28px; padding-bottom: 28px; }
+  .bike-illustration { height: 110px; margin: 8px 0; }
+}
