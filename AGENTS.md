@@ -1,6 +1,6 @@
 # Agent guidance
 
-This file applies to the entire APEX - Desert Run project. Read
+This file applies to the entire BABUTA - Racing Game project. Read
 [INSTRUCTIONS.md](INSTRUCTIONS.md) for product behavior and implementation context,
 and [README.md](README.md) for the quick start.
 
@@ -9,7 +9,7 @@ and [README.md](README.md) for the quick start.
 - A browser-based 3D motorcycle racing game with Three.js, plain JavaScript ES
   modules, CSS, and Vite. There is no application framework or backend.
 - Keep arrow-key driving and the opening screen with three selectable bikes.
-- Preserve the desert setting, chase camera, warm colors, and APEX branding
+- Preserve the desert setting, chase camera, warm colors, and BABUTA branding
   unless the user requests a design change.
 - The user requested that the local server be stopped. Leave it stopped for
   documentation or other work that does not need a preview. Start a preview only

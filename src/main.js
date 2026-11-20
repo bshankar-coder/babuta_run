@@ -97,10 +97,10 @@ for(let i=0;i<160;i++){const x=random()*950-620,z=random()*850-420;if(nearest(x,
 const startP=curve.getPointAt(.025), startT=curve.getTangentAt(.025), startAngle=Math.atan2(startT.x,startT.z);
 const startGroup=new THREE.Group();startGroup.position.copy(startP);startGroup.rotation.y=startAngle;scene.add(startGroup);
 for(let x=0;x<16;x++)for(let z=0;z<3;z++)mesh(new THREE.BoxGeometry(.8,.015,.8),(x+z)%2?asphalt:white,(x-7.5)*.8,.06,(z-1)*.8,startGroup);
-function labelTexture(text){const c=document.createElement('canvas');c.width=512;c.height=128;const ctx=c.getContext('2d');ctx.fillStyle='#313a30';ctx.fillRect(0,0,512,128);ctx.fillStyle='#f1e8d4';ctx.font='bold italic 70px Arial';ctx.textAlign='center';ctx.fillText(text,256,90);return new THREE.CanvasTexture(c);}
+function labelTexture(text){const c=document.createElement('canvas');c.width=512;c.height=128;const ctx=c.getContext('2d');ctx.fillStyle='#313a30';ctx.fillRect(0,0,512,128);ctx.fillStyle='#f1e8d4';ctx.font='bold italic 42px Arial';ctx.textAlign='center';ctx.fillText(text,256,90);return new THREE.CanvasTexture(c);}
 const gate=new THREE.Group();gate.position.copy(startP);gate.rotation.y=startAngle;scene.add(gate);
 for(const side of [-1,1])mesh(new THREE.BoxGeometry(.28,7,.28),mat('#575e4e'),side*8,3.5,0,gate);
-mesh(new THREE.BoxGeometry(16.5,1.4,.25),new THREE.MeshStandardMaterial({map:labelTexture('APEX / DESERT RUN')}),0,6.9,0,gate);
+mesh(new THREE.BoxGeometry(16.5,1.4,.25),new THREE.MeshStandardMaterial({map:labelTexture('BABUTA - Racing Game')}),0,6.9,0,gate);
 
 function bike(color = '#e74c2b', riderColor = '#e8dfc8') {
   const root=new THREE.Group(), body=new THREE.Group();root.add(body);
@@ -130,7 +130,7 @@ function bike(color = '#e74c2b', riderColor = '#e8dfc8') {
 }
 const player=bike();
 const bikeOptions = [
-  {name:'APEX R600',color:'#e74c2b',suit:'#e8dfc8',maxSpeed:61,acceleration:12,handling:1,fairingWidth:.69,screenHeight:.8},
+  {name:'BABUTA R600',color:'#e74c2b',suit:'#e8dfc8',maxSpeed:61,acceleration:12,handling:1,fairingWidth:.69,screenHeight:.8},
   {name:'SWIFT S400',color:'#527e78',suit:'#d9e1ce',maxSpeed:54,acceleration:14,handling:1.24,fairingWidth:.53,screenHeight:.55},
   {name:'NOVA X900',color:'#c59736',suit:'#343b33',maxSpeed:66,acceleration:10.8,handling:.9,fairingWidth:.82,screenHeight:1},
 ];
@@ -149,7 +149,8 @@ const state={started:false,paused:false,finished:false,speed:0,heading:0,steer:0
 const keys=new Set();let audio,osc,gain,soundEnabled=false;
 function reset(full=false){const t=full?.005:Math.max(0,nearest(player.position.x,player.position.z).index/samples-.004);player.position.copy(curve.getPointAt(t));const tangent=curve.getTangentAt(t);state.heading=Math.atan2(tangent.x,tangent.z);state.speed=0;state.steer=0;state.lastT=t;player.rotation.y=state.heading;if(full){state.lap=1;state.lapTime=0;state.checkpoint=0;state.finished=false;rivals.forEach((r,i)=>r.t=.09+i*.07);}$('notice').textContent='FIND YOUR LINE.';}
 reset(true);
-let savedBest;try{savedBest=Number(localStorage.getItem('apex-best'));if(savedBest>0)state.best=savedBest;}catch{}
+// Carry existing players' records forward from the original game name.
+try{const savedBest=Number(localStorage.getItem('babuta-best')??localStorage.getItem('apex-best'));if(Number.isFinite(savedBest)&&savedBest>0){state.best=savedBest;localStorage.setItem('babuta-best',String(savedBest));}}catch{}
 function formatTime(t,html=false){const m=String(Math.floor(t/60)).padStart(2,'0'),s=String(Math.floor(t%60)).padStart(2,'0'),c=String(Math.floor(t*100)%100).padStart(2,'0');return html?`${m}:${s}<span>.${c}</span>`:`${m}:${s}.${c}`;}
 function start(){if(state.started)return;state.started=true;keys.clear();$('bike-selection').classList.add('hidden');$('intro').classList.add('dismissed');$('confirm-bike').blur();}
 function pause(force){if(!state.started||state.finished)return;state.paused=force??!state.paused;$('pause-overlay').classList.toggle('hidden',!state.paused);$('pause').textContent=state.paused?'▷':'Ⅱ';keys.clear();}
@@ -194,7 +195,7 @@ function frame(now){
     if(state.checkpoint===1&&t>.47&&t<.55)state.checkpoint=2;
     if(state.checkpoint===2&&t>.72&&t<.8)state.checkpoint=3;
     if(state.checkpoint===3&&state.lastT>.9&&t<.05){
-      state.best=Math.min(state.best,state.lapTime);try{localStorage.setItem('apex-best',String(state.best));}catch{}
+      state.best=Math.min(state.best,state.lapTime);try{localStorage.setItem('babuta-best',String(state.best));}catch{}
       state.lapTime=0;state.checkpoint=0;state.lap++;
       if(state.lap>3){state.finished=true;state.speed=0;$('pause-title').textContent='HORIZON CHASED.';$('pause-copy').textContent=`Three laps. One great ride. Best lap: ${formatTime(state.best)}`;$('resume').textContent='RIDE AGAIN';$('pause-overlay').classList.remove('hidden');}
     }

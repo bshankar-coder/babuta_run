@@ -1,4 +1,4 @@
-# APEX - Desert Run: project context
+# BABUTA - Racing Game: project context
 
 This document describes the implemented game so future contributors can continue
 without the original conversation. Agent working rules live in [AGENTS.md](AGENTS.md).
@@ -16,7 +16,7 @@ was added. Browser visual verification was unavailable in that session.
 
 ## Player flow
 
-1. Open the game and choose a bike on the garage screen. APEX R600 is selected by
+1. Open the game and choose a bike on the garage screen. BABUTA R600 is selected by
    default. Click a card, use left/right arrows, or press 1, 2, or 3 to select.
 2. Click **Ride this bike** or press Enter to start. Pressing the accelerator while
    still choosing a bike does not start the game.
@@ -30,7 +30,7 @@ was added. Browser visual verification was unavailable in that session.
 
 | Bike | Appearance | Top speed | Acceleration parameter | Handling multiplier |
 | --- | --- | --- | --- | --- |
-| APEX R600 | Red body, light suit | 219.6 km/h (card: 220) | 12 | 1.00 |
+| BABUTA R600 | Red body, light suit | 219.6 km/h (card: 220) | 12 | 1.00 |
 | SWIFT S400 | Teal body, pale green suit | 194.4 km/h (card: 194) | 14 | 1.24 |
 | NOVA X900 | Gold body, dark suit | 237.6 km/h (card: 238) | 10.8 | 0.90 |
 
@@ -74,8 +74,10 @@ off by default and requires a user interaction to initialize browser audio.
   `reset(true)` resets the race; `reset()` returns the player to nearby asphalt.
 - `frame()` handles movement, rivals, camera, audio, HUD, and rendering. Movement
   stops while paused or finished.
-- Best lap time is stored under `apex-best` in browser local storage. It is shared
-  across bike choices. Storage access is wrapped to tolerate unavailable storage.
+- Best lap time is stored under `babuta-best` in browser local storage. Existing
+  `apex-best` records are read as a fallback and copied to the new key, preserving
+  records from before the rename. Best lap is shared across bike choices. Storage
+  access is wrapped to tolerate unavailable storage.
 - Inline SVG supplies the selection card illustrations. The 3D scene needs no
   external image downloads. Google Fonts is requested by CSS, with local fallbacks.
 - The game has no backend, authentication, multiplayer, or remote score service.

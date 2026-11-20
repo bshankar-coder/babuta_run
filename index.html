@@ -1,12 +1,12 @@
 <!doctype html>
 <html lang="en">
-<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#e8dec8"><title>APEX — Desert Run</title></head>
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#e8dec8"><title>BABUTA - Racing Game</title></head>
 <body>
   <div id="game"></div>
   <div class="vignette"></div>
   <header>
-    <a class="brand" href="./" aria-label="APEX home"><span class="brand-mark">A</span><span>APEX<span class="brand-sub">MOTORCYCLE CLUB</span></span></a>
-    <div class="session"><span class="live-dot"></span> FREE RIDE <span class="session-divider">/</span> <span>DESERT RUN</span></div>
+    <a class="brand" href="./" aria-label="BABUTA - Racing Game home"><span class="brand-mark">B</span><span>BABUTA<span class="brand-sub">RACING GAME</span></span></a>
+    <div class="session"><span class="live-dot"></span> FREE RIDE <span class="session-divider">/</span> <span>RACING GAME</span></div>
     <div class="top-actions"><button id="sound" title="Toggle engine sound" aria-label="Enable engine sound"><svg viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4zM15 9l6 6m0-6-6 6"/></svg></button><button id="fullscreen" title="Fullscreen" aria-label="Toggle fullscreen"><svg viewBox="0 0 24 24"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/></svg></button></div>
   </header>
   <aside class="track-info"><div class="eyebrow">ARIZONA, USA <span>34°03′ N 111°05′ W</span></div><h2>Red Rock Circuit<span>01</span></h2><div class="track-meta"><span>☀ &nbsp;28°C</span><span>DRY ASPHALT</span><span id="track-length">2.4 KM</span></div></aside>
@@ -21,14 +21,14 @@
   <div class="mobile-controls"><button data-key="ArrowLeft">←</button><button data-key="ArrowRight">→</button><button data-key="ArrowDown">↓</button><button data-key="ArrowUp">↑</button></div>
   <section id="bike-selection" aria-labelledby="selection-title">
     <svg class="bike-symbols" aria-hidden="true"><defs><symbol id="bike-profile" viewBox="0 0 320 170"><g fill="none" stroke="#30382f" stroke-width="12"><circle cx="72" cy="119" r="32"/><circle cx="250" cy="119" r="32"/></g><g fill="none" stroke="#9c9f8d" stroke-width="4"><circle cx="72" cy="119" r="21"/><circle cx="250" cy="119" r="21"/><path d="m72 119 52-50 45 50H72l32-65m65 65 54-49 27 49"/></g><path fill="#30382f" d="m78 49 57 4 22 20-53-6-40-16z"/><path fill="currentColor" d="m34 49 52-8 39 18 43-19 40 8 21 27-17 31-43 13-26-42-49-8-35-5z"/><path fill="#dedac5" d="m188 40 16-21 17 35-13-6z"/><path fill="#30382f" d="m219 59 9-8 13 6-2 6z"/><path fill="none" stroke="#979d91" stroke-width="9" stroke-linecap="round" d="m106 106-46-8"/><path fill="#e7dfc9" d="m204 66 17 4-5 9-17-4z"/><path fill="#fff" opacity=".25" d="m136 62 30-16 32 7-14 6z"/></symbol></defs></svg>
-    <div class="selection-heading"><div class="eyebrow orange">APEX MOTORCYCLE CLUB / THE GARAGE</div><h2 id="selection-title">CHOOSE YOUR <em>RIDE.</em></h2><p>Three machines. One open road. Find your kind of fast.</p></div>
+    <div class="selection-heading"><div class="eyebrow orange">BABUTA - RACING GAME / THE GARAGE</div><h2 id="selection-title">CHOOSE YOUR <em>RIDE.</em></h2><p>Three machines. One open road. Find your kind of fast.</p></div>
     <div class="bike-options" role="group" aria-label="Choose a motorcycle">
-      <button id="bike-option-0" class="bike-option selected" aria-pressed="true" style="--bike-color:#e74c2b"><span class="bike-category">01 / SPORT <span class="selection-check" aria-hidden="true">✓</span></span><svg class="bike-illustration" aria-hidden="true"><use href="#bike-profile"/></svg><span class="bike-name">APEX R600</span><span class="bike-description">The all-rounder. Built to find your line.</span><span class="bike-specs"><span>TOP SPEED<strong>220 <small>KM/H</small></strong></span><span>HANDLING<strong>BALANCED</strong></span></span></button>
+      <button id="bike-option-0" class="bike-option selected" aria-pressed="true" style="--bike-color:#e74c2b"><span class="bike-category">01 / SPORT <span class="selection-check" aria-hidden="true">✓</span></span><svg class="bike-illustration" aria-hidden="true"><use href="#bike-profile"/></svg><span class="bike-name">BABUTA R600</span><span class="bike-description">The all-rounder. Built to find your line.</span><span class="bike-specs"><span>TOP SPEED<strong>220 <small>KM/H</small></strong></span><span>HANDLING<strong>BALANCED</strong></span></span></button>
       <button id="bike-option-1" class="bike-option" aria-pressed="false" style="--bike-color:#527e78"><span class="bike-category">02 / STREET <span class="selection-check" aria-hidden="true">✓</span></span><svg class="bike-illustration" aria-hidden="true"><use href="#bike-profile"/></svg><span class="bike-name">SWIFT S400</span><span class="bike-description">Quick off the line. Light through the corners.</span><span class="bike-specs"><span>TOP SPEED<strong>194 <small>KM/H</small></strong></span><span>HANDLING<strong>AGILE</strong></span></span></button>
       <button id="bike-option-2" class="bike-option" aria-pressed="false" style="--bike-color:#c59736"><span class="bike-category">03 / SUPERSPORT <span class="selection-check" aria-hidden="true">✓</span></span><svg class="bike-illustration" aria-hidden="true"><use href="#bike-profile"/></svg><span class="bike-name">NOVA X900</span><span class="bike-description">Long straights. Big speed. Chase the horizon.</span><span class="bike-specs"><span>TOP SPEED<strong>238 <small>KM/H</small></strong></span><span>HANDLING<strong>STABLE</strong></span></span></button>
     </div>
-    <div class="selection-bottom"><span id="selected-bike-name" aria-live="polite">APEX R600 SELECTED</span><button id="confirm-bike" class="primary">RIDE THIS BIKE</button><span class="selection-help">← → TO CHOOSE · ENTER TO RIDE</span></div>
+    <div class="selection-bottom"><span id="selected-bike-name" aria-live="polite">BABUTA R600 SELECTED</span><button id="confirm-bike" class="primary">RIDE THIS BIKE</button><span class="selection-help">← → TO CHOOSE · ENTER TO RIDE</span></div>
   </section>
-  <div id="loading">WARMING UP THE ENGINE<span>APEX / DESERT RUN</span></div>
+  <div id="loading">WARMING UP THE ENGINE<span>BABUTA - Racing Game</span></div>
   <script type="module" src="/src/main.js"></script>
 </body></html>

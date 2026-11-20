@@ -1,4 +1,4 @@
-# APEX — Desert Run
+# BABUTA - Racing Game
 
 A browser-based 3D motorcycle game built with Three.js and Vite. Procedural scenery and bike models require no downloaded image assets.
 
@@ -16,7 +16,7 @@ npm run dev
 
 Open the local URL printed by Vite. On Windows PowerShell, use `npm.cmd` if script execution policy blocks `npm`.
 
-Choose one of three bikes before riding: the balanced red APEX R600, agile teal SWIFT S400, or fast gold NOVA X900. Click a card or use left/right arrows (or 1/2/3), then click **Ride this bike** or press Enter. Each bike has its own appearance, acceleration, handling, and top speed.
+Choose one of three bikes before riding: the balanced red BABUTA R600, agile teal SWIFT S400, or fast gold NOVA X900. Click a card or use left/right arrows (or 1/2/3), then click **Ride this bike** or press Enter. Each bike has its own appearance, acceleration, handling, and top speed.
 
 - **Up arrow:** accelerate
 - **Down arrow:** brake
