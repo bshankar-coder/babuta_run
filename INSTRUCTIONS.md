@@ -82,8 +82,15 @@ Pause stops signal sounds and freezes their countdown; replay repeats the cues.
   start gate, motorcycles, rivals, and chase camera procedurally.
 - A closed `CatmullRomCurve3` supplies the track. Road geometry, AI rider positions,
   nearest-road lookup, lap checkpoints, and minimap use this shared curve.
-- The player steers freely in world coordinates. Rivals follow the curve. There is
-  no implemented bike-to-bike or scenery collision system.
+- The player steers freely in world coordinates. Rivals follow the curve.
+  Circular ground-plane hit areas block the player against rocks, cacti, roadside
+  posts, gate supports, and rival bikes. Head-on scenery impacts stop the player;
+  glancing impacts reduce speed, and rival contact slows both bikes. Contacts
+  separate the player from objects and briefly show a collision message. These
+  are arcade approximations, with no crash animation or damage simulation.
+  Rivals stay in their lanes; they do not independently collide with scenery.
+  Movement is divided into steps of at most 25 cm to prevent tunneling at speed.
+  Rock sizes are limited to keep their hit areas clear of the racing surface.
 - Three sequential checkpoints and a subsequent crossing of the track wrap count
   a lap. The race ends after three laps.
 - `bikeOptions` defines appearance and physics; `selectBike()` applies appearance,

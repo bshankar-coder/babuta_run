@@ -25,6 +25,9 @@ Object.assign(sun.shadow.camera, { left: -100, right: 100, top: 100, bottom: -10
 sun.shadow.bias = -.0005; scene.add(sun, sun.target);
 const mat = (color, roughness = .9) => new THREE.MeshStandardMaterial({ color, roughness });
 const sand = mat('#c5ad79'), asphalt = mat('#555b51'), white = mat('#ede7ca'), red = mat('#c85b39');
+// Simple ground-plane hit areas keep arcade collisions inexpensive.
+const obstacles=[],bikeRadius=.8;
+function addObstacle(x,z,radius){obstacles.push({x,z,radius});}
 function mesh(geo, material, x = 0, y = 0, z = 0, parent = scene) {
   const obj = new THREE.Mesh(geo, material); obj.position.set(x, y, z); obj.castShadow = true; obj.receiveShadow = true; parent.add(obj); return obj;
 }
@@ -56,6 +59,7 @@ for (let i = 0; i < samples; i += 6) {
   const dash = mesh(new THREE.BoxGeometry(.13, .012, 3.3), white, p.x, .055, p.z);dash.rotation.y = angle;dash.castShadow = false;
   if (i % 12 === 0) for (const side of [-1, 1]) {
     const post = mesh(new THREE.BoxGeometry(.14, .9, .14), white, p.x + t.z * 8 * side, .45, p.z - t.x * 8 * side);post.rotation.y = angle;
+    addObstacle(post.position.x,post.position.z,.13);
     const reflector = mesh(new THREE.BoxGeometry(.18, .12, .18), red, post.position.x, .78, post.position.z); reflector.rotation.y = angle;
   }
 }
@@ -79,6 +83,11 @@ for (let i = 0; i < 450; i++) {
   const size = random() < .17 ? 14 + random()*38 : 1 + random()*5;
   const rock = mesh(rockGeo, rockMaterials[i%5],x,size*.35-1,z);
   rock.scale.set(size*(1+random()),size*(.6+random()*.8),size*(.7+random()));rock.rotation.set(random()*.2,random()*6,random()*.15);
+  // Keep the full rock footprint clear of the racing surface.
+  const radius=Math.max(rock.scale.x,rock.scale.y,rock.scale.z);
+  const clearance=nearest(x,z).distance-10;
+  if(radius>clearance)rock.scale.multiplyScalar(clearance/radius);
+  addObstacle(x,z,Math.min(radius,clearance));
 }
 // Layered mesas form a broad, low-poly desert skyline.
 for (let i=0;i<38;i++) {
@@ -90,6 +99,7 @@ for (let i=0;i<38;i++) {
 const cactusMat = mat('#727e4c');
 function cactus(x,z,scale){
  const group=new THREE.Group();group.position.set(x,0,z);group.scale.setScalar(scale);scene.add(group);
+ addObstacle(x,z,1.1*scale);
  mesh(new THREE.CylinderGeometry(.23,.28,3.7,7),cactusMat,0,1.85,0,group);
  for(const side of [-1,1]){const arm=mesh(new THREE.CylinderGeometry(.16,.18,.9,6),cactusMat,side*.5,side===1?2:1.3,0,group);arm.rotation.z=Math.PI/2;mesh(new THREE.CylinderGeometry(.16,.18,1.2,6),cactusMat,side*.9,side===1?2.5:1.8,0,group);}
 }
@@ -101,6 +111,7 @@ for(let x=0;x<16;x++)for(let z=0;z<3;z++)mesh(new THREE.BoxGeometry(.8,.015,.8),
 function labelTexture(text){const c=document.createElement('canvas');c.width=512;c.height=128;const ctx=c.getContext('2d');ctx.fillStyle='#313a30';ctx.fillRect(0,0,512,128);ctx.fillStyle='#f1e8d4';ctx.font='bold italic 42px Arial';ctx.textAlign='center';ctx.fillText(text,256,90);return new THREE.CanvasTexture(c);}
 const gate=new THREE.Group();gate.position.copy(startP);gate.rotation.y=startAngle;scene.add(gate);
 for(const side of [-1,1])mesh(new THREE.BoxGeometry(.28,7,.28),mat('#575e4e'),side*8,3.5,0,gate);
+for(const side of [-1,1])addObstacle(startP.x+startT.z*8*side,startP.z-startT.x*8*side,.2);
 mesh(new THREE.BoxGeometry(16.5,1.4,.25),new THREE.MeshStandardMaterial({map:labelTexture('BABUTA - Racing Game')}),0,6.9,0,gate);
 // Two lamps face the riders waiting behind the start gate.
 mesh(new THREE.BoxGeometry(3.4,1.25,.5),mat('#242a27'),0,5.55,0,gate);
@@ -167,7 +178,34 @@ function positionRival(r){
   const next=curve.getTangentAt((r.t+.005)%1);
   r.bike.userData.body.rotation.z=r.speed>0?THREE.MathUtils.clamp((next.x-t.x)*-10,-.4,.4):0;
 }
-const state={screen:'welcome',started:false,paused:false,finished:false,startRemaining:0,goRemaining:0,speed:0,heading:0,steer:0,lap:1,lapTime:0,best:Infinity,checkpoint:0,lastT:.005,offroad:false};
+function separatePlayer(x,z,radius,rival=null){
+  const dx=player.position.x-x,dz=player.position.z-z,minDistance=bikeRadius+radius;
+  if(Math.abs(dx)>=minDistance||Math.abs(dz)>=minDistance)return false;
+  const distance=Math.hypot(dx,dz);
+  if(distance>=minDistance)return false;
+  const nx=distance>1e-8?dx/distance:-Math.sin(state.heading),nz=distance>1e-8?dz/distance:-Math.cos(state.heading);
+  player.position.x+=nx*(minDistance-distance+.001);player.position.z+=nz*(minDistance-distance+.001);
+  const approach=Math.sin(state.heading)*nx+Math.cos(state.heading)*nz;
+  if(approach<0){state.speed*=rival?.55:Math.max(0,1+approach);if(rival)rival.speed*=.75;}
+  state.impactRemaining=.8;
+  return true;
+}
+function moveRacers(dt){
+  // At most 25 cm per step prevents fast bikes crossing small posts or riders.
+  const steps=Math.max(1,Math.ceil(Math.max(state.speed,...rivals.map(r=>r.speed),30)*dt/.25)),step=dt/steps;
+  for(let i=0;i<steps;i++){
+    for(const r of rivals){r.speed=Math.min(r.maxSpeed,r.speed+10*step);r.t=(r.t+r.speed*step/length)%1;positionRival(r);}
+    player.position.x+=Math.sin(state.heading)*state.speed*step;player.position.z+=Math.cos(state.heading)*state.speed*step;
+    // Repeat to resolve contact at corners and beside another rider.
+    for(let pass=0;pass<3;pass++){
+      let contact=false;
+      for(const r of rivals)contact=separatePlayer(r.bike.position.x,r.bike.position.z,bikeRadius,r)||contact;
+      for(const obstacle of obstacles)contact=separatePlayer(obstacle.x,obstacle.z,obstacle.radius)||contact;
+      if(!contact)break;
+    }
+  }
+}
+const state={screen:'welcome',started:false,paused:false,finished:false,startRemaining:0,goRemaining:0,speed:0,heading:0,steer:0,lap:1,lapTime:0,best:Infinity,checkpoint:0,lastT:.005,offroad:false,impactRemaining:0};
 function updateStartLights(){
   const waiting=state.startRemaining>0,green=state.started&&!waiting;
   startRed.emissiveIntensity=waiting?2:0;startGreen.emissiveIntensity=green?2:0;
@@ -198,7 +236,7 @@ function playStartTone(green=false){
   oscillator.onended=()=>{oscillator.disconnect();envelope.disconnect();startTones.delete(tone);};
   oscillator.start();oscillator.stop(now+duration+.02);
 }
-function reset(full=false){const t=full||state.startRemaining>0?gridT:Math.max(0,nearest(player.position.x,player.position.z).index/samples-.004);player.position.copy(curve.getPointAt(t));const tangent=curve.getTangentAt(t);state.heading=Math.atan2(tangent.x,tangent.z);state.speed=0;state.steer=0;state.lastT=t;player.rotation.y=state.heading;player.userData.body.rotation.z=0;if(full){state.lap=1;state.lapTime=0;state.checkpoint=0;state.finished=false;rivals.forEach(r=>{r.t=gridT;r.speed=0;positionRival(r);});if(state.started)beginCountdown();}$('notice').textContent='FIND YOUR LINE.';}
+function reset(full=false){const t=full||state.startRemaining>0?gridT:Math.max(0,nearest(player.position.x,player.position.z).index/samples-.004);player.position.copy(curve.getPointAt(t));const tangent=curve.getTangentAt(t);state.heading=Math.atan2(tangent.x,tangent.z);state.speed=0;state.steer=0;state.impactRemaining=0;state.lastT=t;player.rotation.y=state.heading;player.userData.body.rotation.z=0;if(full){state.lap=1;state.lapTime=0;state.checkpoint=0;state.finished=false;rivals.forEach(r=>{r.t=gridT;r.speed=0;positionRival(r);});if(state.started)beginCountdown();}$('notice').textContent='FIND YOUR LINE.';}
 reset(true);
 // Carry existing players' records forward from the original game name.
 try{const savedBest=Number(localStorage.getItem('babuta-best')??localStorage.getItem('apex-best'));if(Number.isFinite(savedBest)&&savedBest>0){state.best=savedBest;localStorage.setItem('babuta-best',String(savedBest));}}catch{}
@@ -274,6 +312,7 @@ function frame(now){
   updateStartLights();
   const active=state.started&&!state.paused&&!state.finished&&state.startRemaining===0;
   if(active){
+    state.impactRemaining=Math.max(0,state.impactRemaining-dt);
     state.lapTime+=dt;const nearestRoad=nearest(player.position.x,player.position.z);state.offroad=nearestRoad.distance>roadWidth/2;
     const throttle=keys.has('ArrowUp'),brake=keys.has('ArrowDown');
     const bikeSpec=bikeOptions[selectedBike];
@@ -282,10 +321,11 @@ function frame(now){
     const steer=(keys.has('ArrowLeft')?1:0)-(keys.has('ArrowRight')?1:0);
     state.steer=THREE.MathUtils.damp(state.steer,steer,7,dt);
     state.heading+=state.steer*(.55+state.speed*.009)*bikeSpec.handling*Math.min(state.speed/6,1)*dt;
-    player.position.x+=Math.sin(state.heading)*state.speed*dt;player.position.z+=Math.cos(state.heading)*state.speed*dt;
-    if(nearestRoad.distance>65){reset();$('notice').textContent='BACK ON TRACK';}
+    moveRacers(dt);
+    const currentRoad=nearest(player.position.x,player.position.z);state.offroad=currentRoad.distance>roadWidth/2;
+    if(currentRoad.distance>65){reset();$('notice').textContent='BACK ON TRACK';}
     player.rotation.y=state.heading;player.userData.body.rotation.z=THREE.MathUtils.damp(player.userData.body.rotation.z,-state.steer*.4*Math.min(state.speed/20,1),8,dt);
-    const t=nearestRoad.index/samples;
+    const t=currentRoad.index/samples;
     if(state.checkpoint===0&&t>.22&&t<.3)state.checkpoint=1;
     if(state.checkpoint===1&&t>.47&&t<.55)state.checkpoint=2;
     if(state.checkpoint===2&&t>.72&&t<.8)state.checkpoint=3;
@@ -295,8 +335,7 @@ function frame(now){
       if(state.lap>3){state.finished=true;state.speed=0;$('pause-title').textContent='HORIZON CHASED.';$('pause-copy').textContent=`Three laps. One great ride. Best lap: ${formatTime(state.best)}`;$('resume').textContent='RIDE AGAIN';$('pause-overlay').classList.remove('hidden');}
     }
     state.lastT=t;
-    $('notice').textContent=state.offroad?'OFF ROAD · EASE BACK ONTO THE ASPHALT':state.speed>45?'KEEP CHASING THE HORIZON.':'FIND YOUR LINE.';
-    for(const r of rivals){r.speed=Math.min(r.maxSpeed,r.speed+10*dt);r.t=(r.t+r.speed*dt/length)%1;}
+    $('notice').textContent=state.impactRemaining>0?'COLLISION · FIND A CLEAR LINE':state.offroad?'OFF ROAD · EASE BACK ONTO THE ASPHALT':state.speed>45?'KEEP CHASING THE HORIZON.':'FIND YOUR LINE.';
   }
   for(const r of rivals)positionRival(r);
   const forward=new THREE.Vector3(Math.sin(state.heading),0,Math.cos(state.heading));

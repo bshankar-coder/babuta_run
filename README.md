@@ -29,7 +29,7 @@ Five bikes race: your selected bike and four rivals. All five line up inside the
 - **Space / Escape / P:** pause or resume
 - **Enter:** open the garage from the welcome screen; confirm the bike in the garage
 
-Complete three laps of the circuit. Best lap time is saved locally in your browser. Leaving the asphalt slows the bike. Touch controls are included for mobile devices. Hear five countdown beeps, a higher, longer tone on green, and engine sound from the countdown onward. The sound button in the upper right mutes or enables all game audio.
+Complete three laps of the circuit. Best lap time is saved locally in your browser. Leaving the asphalt slows the bike. Rocks, cacti, roadside posts, gate supports, and rival bikes block your bike: head-on scenery impacts stop it, glancing impacts slow it, and bike contact slows both riders. A collision message appears briefly. Steer toward a clear path or press **R** to return to the road. Touch controls are included for mobile devices. Hear five countdown beeps, a higher, longer tone on green, and engine sound from the countdown onward. The sound button in the upper right mutes or enables all game audio.
 
 `npm run build` creates a production build in `dist/`. `npm run preview` serves that build.
 

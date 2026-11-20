@@ -135,6 +135,49 @@ assert.equal(evaluate('state.lapTime'),pausedTime,'Pause freezes the race clock'
 key('keydown','Escape');key('keydown','r');
 assert.ok(evaluate('nearest(player.position.x,player.position.z).distance')<1,'Reset returns to the road');
 assert.equal(evaluate('state.speed'),0);
+// Hit a real roadside post at maximum speed using the largest supported frame.
+evaluate(`
+  const collisionPost=obstacles[0];
+  player.position.set(collisionPost.x,0,collisionPost.z-1.8);
+  state.heading=0;state.speed=61;state.steer=0;
+`);
+now+=50;nextFrame(now);
+assert.ok(evaluate('state.speed<1'),'Head-on scenery collision stops the bike');
+assert.ok(evaluate('player.position.z<collisionPost.z'),'Fast movement cannot tunnel through a small post');
+assert.ok(evaluate('Math.hypot(player.position.x-collisionPost.x,player.position.z-collisionPost.z)>=bikeRadius+collisionPost.radius'),'Scenery collision leaves the bike outside the object');
+assert.match(element('notice').textContent,/COLLISION/,'Impact gives visible feedback');
+evaluate('state.heading=Math.PI');key('keydown','ArrowUp');tick(90);key('keyup','ArrowUp');
+assert.ok(evaluate('player.position.z<collisionPost.z-3'),'Rider can accelerate away from an obstacle');
+// A direct overlap must resolve without NaN coordinates, including at rest.
+evaluate('player.position.set(collisionPost.x,0,collisionPost.z);state.speed=0');tick();
+assert.ok(evaluate('Number.isFinite(player.position.x)&&Number.isFinite(player.position.z)'),'Exact object overlap resolves safely');
+assert.ok(evaluate('Math.hypot(player.position.x-collisionPost.x,player.position.z-collisionPost.z)>=bikeRadius+collisionPost.radius'),'Stationary overlap is separated');
+evaluate(`
+  rivals[0].t=.4;rivals[0].speed=0;positionRival(rivals[0]);
+  const collisionTangent=curve.getTangentAt(.4);
+  player.position.copy(rivals[0].bike.position).addScaledVector(collisionTangent,-2);
+  state.heading=Math.atan2(collisionTangent.x,collisionTangent.z);state.speed=61;state.steer=0;
+`);
+now+=50;nextFrame(now);
+assert.ok(evaluate('state.speed<40'),'Hitting another bike reduces speed');
+assert.ok(evaluate('player.position.distanceTo(rivals[0].bike.position)>=2*bikeRadius-.001'),'Rival contact separates the bikes');
+key('keydown','Escape');
+const collisionPause=evaluate('player.position.toArray().join()'),rivalPause=evaluate('rivals[0].t');tick(30);
+assert.equal(evaluate('player.position.toArray().join()'),collisionPause,'Pause freezes collision response');
+assert.equal(evaluate('rivals[0].t'),rivalPause,'Pause freezes rival movement after contact');
+key('keydown','Escape');key('keydown','r');
+assert.equal(evaluate('state.impactRemaining'),0,'Reset clears collision feedback');
+// An on-road obstacle checks tunneling without the off-road speed cap.
+evaluate(`
+  const fastObstacle=curve.getPointAt(.55),fastTangent=curve.getTangentAt(.55);
+  addObstacle(fastObstacle.x,fastObstacle.z,.1);
+  player.position.copy(fastObstacle).addScaledVector(fastTangent,-1.5);
+  state.heading=Math.atan2(fastTangent.x,fastTangent.z);state.speed=61;state.steer=0;
+`);
+now+=50;nextFrame(now);
+assert.ok(evaluate('player.position.clone().sub(fastObstacle).dot(fastTangent)<0'),'Maximum-speed collision cannot pass through a narrow object');
+assert.ok(evaluate('state.speed<1'),'Maximum-speed head-on impact stops the bike');
+evaluate('obstacles.pop();reset()');
 for(let i=0;i<3;i++){
   evaluate('state.checkpoint=3;state.lastT=.99;player.position.copy(curve.getPointAt(.001));state.lapTime=80;');tick();
 }
