@@ -21,7 +21,7 @@
     <section class="map"><div class="map-title">THE CIRCUIT <span>↗</span></div><canvas id="minimap" width="240" height="160"></canvas><div class="map-footer"><span class="orange-dot"></span> YOU <span class="map-direction">N ↑</span></div></section>
   </footer>
   <div id="pause-overlay" class="hidden"><div class="eyebrow">TAKE A BREATHER</div><h2 id="pause-title">RIDE PAUSED.</h2><p id="pause-copy">The horizon can wait.</p><button id="resume" class="primary">BACK TO THE ROAD</button></div>
-  <div class="mobile-controls"><button data-key="ArrowLeft">←</button><button data-key="ArrowRight">→</button><button data-key="ArrowDown">↓</button><button data-key="ArrowUp">↑</button></div>
+  <div class="mobile-controls"><button data-key="ArrowLeft" aria-label="Steer left">←</button><button data-key="ArrowRight" aria-label="Steer right">→</button><button data-key="ArrowDown" aria-label="Brake and reverse">↓</button><button data-key="ArrowUp" aria-label="Accelerate forward">↑</button></div>
   <main id="main-menu" aria-label="BABUTA main menu">
     <div class="menu-brand"><span class="brand-mark" aria-hidden="true">B</span><span>BABUTA<small>RACING GAME</small></span></div>
     <section id="welcome-page" class="menu-page" aria-labelledby="welcome-title">
@@ -42,7 +42,7 @@
         <div class="menu-setting"><div><h3>Game sound</h3><p>Hear your engine, countdown beeps, and the green-light tone.</p></div><button id="menu-sound" class="menu-button" aria-pressed="true" aria-label="Game sound">ON</button></div>
         <div class="menu-setting"><div><h3>Fullscreen</h3><p>Take in the whole horizon.</p></div><button id="menu-fullscreen" class="menu-button">TOGGLE FULLSCREEN</button></div>
       </div>
-      <p class="menu-controls">Arrow keys to accelerate, brake, and steer. Space, Escape, or P to pause. R to return to the road. Touch controls appear on touch devices.</p>
+      <p class="menu-controls">Up arrow to accelerate; hold down to brake, then reverse. Left/right arrows to steer. Space, Escape, or P to pause. R to return to the road. Touch controls appear on touch devices.</p>
       <p id="options-status" role="status" aria-live="polite"></p>
       <button id="options-back" class="primary">BACK TO MENU</button>
     </section>

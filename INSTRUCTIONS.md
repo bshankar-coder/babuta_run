@@ -62,7 +62,7 @@ windscreen height also vary between the three player bike options.
 | Enter in the garage | Confirm selection and start the countdown |
 | Escape before a ride | Return to the welcome screen |
 | Up arrow during a ride | Accelerate |
-| Down arrow during a ride | Brake to a stop; there is no reverse gear |
+| Down arrow during a ride | Brake forward motion to a stop, then keep holding to reverse |
 | Left/right arrows during a ride | Steer |
 | R | Return to the nearest road position and stop |
 | Space / Escape / P | Pause or resume during a ride |
@@ -75,6 +75,12 @@ default; confirming a bike initializes browser audio through that user interacti
 The engine idles during the countdown. Five short beeps mark 5, 4, 3, 2, 1;
 a higher, longer tone marks green. The sound toggle mutes engine and signal sounds.
 Pause stops signal sounds and freezes their countdown; replay repeats the cues.
+
+Reverse is limited to 8 m/s (28.8 km/h), or 4 m/s (14.4 km/h) off-road. The HUD
+shows **R** and the absolute speed. Releasing down coasts to a stop; up brakes
+reverse motion to zero before accelerating forward. Holding both up and down
+brakes to a stop. Steering changes heading according to the direction of travel,
+and collisions work in both directions. The touch down arrow also brakes/reverses.
 
 ## Implementation details
 

@@ -183,16 +183,17 @@ function separatePlayer(x,z,radius,rival=null){
   if(Math.abs(dx)>=minDistance||Math.abs(dz)>=minDistance)return false;
   const distance=Math.hypot(dx,dz);
   if(distance>=minDistance)return false;
-  const nx=distance>1e-8?dx/distance:-Math.sin(state.heading),nz=distance>1e-8?dz/distance:-Math.cos(state.heading);
+  const direction=Math.sign(state.speed)||1;
+  const nx=distance>1e-8?dx/distance:-Math.sin(state.heading)*direction,nz=distance>1e-8?dz/distance:-Math.cos(state.heading)*direction;
   player.position.x+=nx*(minDistance-distance+.001);player.position.z+=nz*(minDistance-distance+.001);
-  const approach=Math.sin(state.heading)*nx+Math.cos(state.heading)*nz;
+  const approach=(Math.sin(state.heading)*nx+Math.cos(state.heading)*nz)*direction;
   if(approach<0){state.speed*=rival?.55:Math.max(0,1+approach);if(rival)rival.speed*=.75;}
   state.impactRemaining=.8;
   return true;
 }
 function moveRacers(dt){
   // At most 25 cm per step prevents fast bikes crossing small posts or riders.
-  const steps=Math.max(1,Math.ceil(Math.max(state.speed,...rivals.map(r=>r.speed),30)*dt/.25)),step=dt/steps;
+  const steps=Math.max(1,Math.ceil(Math.max(Math.abs(state.speed),...rivals.map(r=>r.speed),30)*dt/.25)),step=dt/steps;
   for(let i=0;i<steps;i++){
     for(const r of rivals){r.speed=Math.min(r.maxSpeed,r.speed+10*step);r.t=(r.t+r.speed*step/length)%1;positionRival(r);}
     player.position.x+=Math.sin(state.heading)*state.speed*step;player.position.z+=Math.cos(state.heading)*state.speed*step;
@@ -316,15 +317,20 @@ function frame(now){
     state.lapTime+=dt;const nearestRoad=nearest(player.position.x,player.position.z);state.offroad=nearestRoad.distance>roadWidth/2;
     const throttle=keys.has('ArrowUp'),brake=keys.has('ArrowDown');
     const bikeSpec=bikeOptions[selectedBike];
-    state.speed+=((throttle?bikeSpec.acceleration:0)-(brake?25:0)-1.1-state.speed*.022-(state.offroad?7:0))*dt;
-    state.speed=THREE.MathUtils.clamp(state.speed,0,state.offroad?26:bikeSpec.maxSpeed);
+    // Signed speed supports reverse; direction changes brake to zero first.
+    const resistance=1.1+Math.abs(state.speed)*.022+(state.offroad?7:0);
+    if(throttle&&brake)state.speed=Math.sign(state.speed)*Math.max(0,Math.abs(state.speed)-25*dt);
+    else if(throttle)state.speed=state.speed<0?Math.min(0,state.speed+25*dt):Math.max(0,state.speed+(bikeSpec.acceleration-resistance)*dt);
+    else if(brake)state.speed=state.speed>0?Math.max(0,state.speed-25*dt):Math.min(0,state.speed-(10-resistance)*dt);
+    else state.speed=Math.sign(state.speed)*Math.max(0,Math.abs(state.speed)-resistance*dt);
+    state.speed=THREE.MathUtils.clamp(state.speed,state.offroad?-4:-8,state.offroad?26:bikeSpec.maxSpeed);
     const steer=(keys.has('ArrowLeft')?1:0)-(keys.has('ArrowRight')?1:0);
     state.steer=THREE.MathUtils.damp(state.steer,steer,7,dt);
-    state.heading+=state.steer*(.55+state.speed*.009)*bikeSpec.handling*Math.min(state.speed/6,1)*dt;
+    state.heading+=state.steer*(.55+Math.abs(state.speed)*.009)*bikeSpec.handling*THREE.MathUtils.clamp(state.speed/6,-1,1)*dt;
     moveRacers(dt);
     const currentRoad=nearest(player.position.x,player.position.z);state.offroad=currentRoad.distance>roadWidth/2;
     if(currentRoad.distance>65){reset();$('notice').textContent='BACK ON TRACK';}
-    player.rotation.y=state.heading;player.userData.body.rotation.z=THREE.MathUtils.damp(player.userData.body.rotation.z,-state.steer*.4*Math.min(state.speed/20,1),8,dt);
+    player.rotation.y=state.heading;player.userData.body.rotation.z=THREE.MathUtils.damp(player.userData.body.rotation.z,-state.steer*.4*THREE.MathUtils.clamp(state.speed/20,-1,1),8,dt);
     const t=currentRoad.index/samples;
     if(state.checkpoint===0&&t>.22&&t<.3)state.checkpoint=1;
     if(state.checkpoint===1&&t>.47&&t<.55)state.checkpoint=2;
@@ -339,12 +345,13 @@ function frame(now){
   }
   for(const r of rivals)positionRival(r);
   const forward=new THREE.Vector3(Math.sin(state.heading),0,Math.cos(state.heading));
+  const speed=Math.abs(state.speed);
   const side=new THREE.Vector3(forward.z,0,-forward.x);
-  desiredCamera.copy(player.position).addScaledVector(forward,-8.8-state.speed*.045).addScaledVector(side,state.started?0:2.5);desiredCamera.y=4.3+state.speed*.012;
-  camera.position.lerp(desiredCamera,1-Math.exp(-dt*5));cameraTarget.copy(player.position).addScaledVector(forward,10+state.speed*.13);cameraTarget.y=1.2;camera.lookAt(cameraTarget);camera.fov=THREE.MathUtils.damp(camera.fov,54+state.speed*.13,2,dt);camera.updateProjectionMatrix();
+  desiredCamera.copy(player.position).addScaledVector(forward,-8.8-speed*.045).addScaledVector(side,state.started?0:2.5);desiredCamera.y=4.3+speed*.012;
+  camera.position.lerp(desiredCamera,1-Math.exp(-dt*5));cameraTarget.copy(player.position).addScaledVector(forward,10+speed*.13);cameraTarget.y=1.2;camera.lookAt(cameraTarget);camera.fov=THREE.MathUtils.damp(camera.fov,54+speed*.13,2,dt);camera.updateProjectionMatrix();
   sun.position.set(player.position.x-100,160,player.position.z+50);sun.target.position.copy(player.position);
-  if(audio&&osc&&gain){osc.frequency.setTargetAtTime(35+state.speed*2.3+(keys.has('ArrowUp')?10:0),audio.currentTime,.1);gain.gain.setTargetAtTime(soundEnabled&&state.started&&!state.paused&&!state.finished?.018:0,audio.currentTime,.15);}
-  hudTimer+=dt;if(hudTimer>.06){hudTimer=0;$('speed').textContent=String(Math.round(state.speed*3.6)).padStart(3,'0');$('gear').textContent=state.speed<1?'N':Math.min(6,1+Math.floor(state.speed/11));$('rpm-fill').style.width=`${state.speed<1?5:20+((state.speed%11)/11)*70}%`;$('time').innerHTML=formatTime(state.lapTime,true);$('best').textContent=Number.isFinite(state.best)?formatTime(state.best):'— — : — —';$('lap').innerHTML=`${String(Math.min(state.lap,3)).padStart(2,'0')} <small>/ 03</small>`;drawMap();}
+  if(audio&&osc&&gain){osc.frequency.setTargetAtTime(35+speed*2.3+((keys.has('ArrowUp')||keys.has('ArrowDown'))?10:0),audio.currentTime,.1);gain.gain.setTargetAtTime(soundEnabled&&state.started&&!state.paused&&!state.finished?.018:0,audio.currentTime,.15);}
+  hudTimer+=dt;if(hudTimer>.06){hudTimer=0;$('speed').textContent=String(Math.round(speed*3.6)).padStart(3,'0');$('gear').textContent=state.speed<-.05?'R':speed<1?'N':Math.min(6,1+Math.floor(speed/11));$('rpm-fill').style.width=`${speed<1?5:20+((speed%11)/11)*70}%`;$('time').innerHTML=formatTime(state.lapTime,true);$('best').textContent=Number.isFinite(state.best)?formatTime(state.best):'— — : — —';$('lap').innerHTML=`${String(Math.min(state.lap,3)).padStart(2,'0')} <small>/ 03</small>`;drawMap();}
   renderer.render(scene,camera);
 }
 camera.position.copy(player.position).add(new THREE.Vector3(3,4,-9));
