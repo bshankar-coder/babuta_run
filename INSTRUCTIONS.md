@@ -86,6 +86,16 @@ and collisions work in both directions. The touch down arrow also brakes/reverse
 
 - `src/main.js` creates the renderer, scene, terrain, rock formations, cacti, road,
   start gate, motorcycles, rivals, and chase camera procedurally.
+  A shader sky dome supplies the blue-to-warm horizon and sun disc, with matching
+  directional light and distance fog. A local reflection texture lights glossy
+  paint and metal. Sand and asphalt have generated grain and bump maps; road UVs
+  use distance along the shared curve. Vertex colors draw alternating curb blocks
+  without separate draw calls for each block. Rocks and cacti are batched by
+  geometry/material into instanced meshes; their collision areas remain separate.
+  Bike wheels rotate with signed speed; headlights and tail lights are emissive,
+  and the player's tail light brightens when braking in either direction.
+  Pixel ratio remains capped at 2 and the single shadow map remains 2048 square,
+  covering a tighter area around the rider for sharper nearby shadows.
 - A closed `CatmullRomCurve3` supplies the track. Road geometry, AI rider positions,
   nearest-road lookup, lap checkpoints, and minimap use this shared curve.
 - The player steers freely in world coordinates. Rivals follow the curve.

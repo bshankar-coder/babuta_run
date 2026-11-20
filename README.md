@@ -2,6 +2,11 @@
 
 A browser-based 3D motorcycle game built with Three.js and Vite. Procedural scenery and bike models require no downloaded image assets.
 
+The desert scene includes a gradient sky, warm sunlight, distance haze, sharper
+shadows, textured asphalt and sand, and red-and-white curbs. Bikes have reflective
+paint, detailed wheels that spin as they move, headlights, and brighter brake
+lights. Rocks and cacti use instanced rendering to reduce draw calls.
+
 ## Project documentation
 
 - [AGENTS.md](AGENTS.md): guidance for coding agents, source layout, and verification rules.
