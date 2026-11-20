@@ -18,8 +18,12 @@ was added. Browser visual verification was unavailable in that session.
 
 1. Open the game and choose a bike on the garage screen. BABUTA R600 is selected by
    default. Click a card, use left/right arrows, or press 1, 2, or 3 to select.
-2. Click **Ride this bike** or press Enter to start. Pressing the accelerator while
-   still choosing a bike does not start the game.
+2. Click **Ride this bike** or press Enter for a five-second red-light countdown.
+   Two lamps at the start gate and an on-screen signal turn from red to green to
+   release the player and rivals and start the lap timer. Holding the accelerator
+   during red is allowed but cannot move the bike. Pause or focus loss freezes the
+   countdown; replay repeats it. Pressing the accelerator while still choosing a
+   bike does not start the game.
 3. Drive around Red Rock Circuit and complete three laps. Leaving the asphalt slows
    the bike; straying far from the road automatically returns it to the circuit.
 4. Pause and resume as needed. The result screen shows the best lap and offers
@@ -72,8 +76,9 @@ off by default and requires a user interaction to initialize browser audio.
   updates selected UI state, and refuses changes once the ride starts.
 - `state` tracks the ride, speed, heading, steering, laps, timing, and checkpoints.
   `reset(true)` resets the race; `reset()` returns the player to nearby asphalt.
-- `frame()` handles movement, rivals, camera, audio, HUD, and rendering. Movement
-  stops while paused or finished.
+- `frame()` handles the start countdown, movement, rivals, camera, audio, HUD, and
+  rendering. Movement stops during the red-light countdown, pause, or finish.
+  The countdown uses capped frame delta time, so background stalls cannot skip it.
 - Best lap time is stored under `babuta-best` in browser local storage. Existing
   `apex-best` records are read as a fallback and copied to the new key, preserving
   records from before the rename. Best lap is shared across bike choices. Storage

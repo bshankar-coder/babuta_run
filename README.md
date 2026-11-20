@@ -18,6 +18,8 @@ Open the local URL printed by Vite. On Windows PowerShell, use `npm.cmd` if scri
 
 Choose one of three bikes before riding: the balanced red BABUTA R600, agile teal SWIFT S400, or fast gold NOVA X900. Click a card or use left/right arrows (or 1/2/3), then click **Ride this bike** or press Enter. Each bike has its own appearance, acceleration, handling, and top speed.
 
+The start gate and on-screen signal show red for five seconds, then turn green to start racing. Your bike, rivals, and lap timer wait for green. You can hold the accelerator while waiting. Pausing or losing focus pauses the countdown; **Ride again** repeats it.
+
 - **Up arrow:** accelerate
 - **Down arrow:** brake
 - **Left / right arrows:** steer

@@ -101,6 +101,13 @@ function labelTexture(text){const c=document.createElement('canvas');c.width=512
 const gate=new THREE.Group();gate.position.copy(startP);gate.rotation.y=startAngle;scene.add(gate);
 for(const side of [-1,1])mesh(new THREE.BoxGeometry(.28,7,.28),mat('#575e4e'),side*8,3.5,0,gate);
 mesh(new THREE.BoxGeometry(16.5,1.4,.25),new THREE.MeshStandardMaterial({map:labelTexture('BABUTA - Racing Game')}),0,6.9,0,gate);
+// Two lamps face the riders waiting behind the start gate.
+mesh(new THREE.BoxGeometry(3.4,1.25,.5),mat('#242a27'),0,5.55,0,gate);
+const startRed=new THREE.MeshStandardMaterial({color:'#ff493b',emissive:'#ff2818',emissiveIntensity:0});
+const startGreen=new THREE.MeshStandardMaterial({color:'#35ed78',emissive:'#19ff61',emissiveIntensity:0});
+const startLampGeometry=new THREE.SphereGeometry(.43,20,12);
+mesh(startLampGeometry,startRed,-.85,5.55,-.3,gate);
+mesh(startLampGeometry,startGreen,.85,5.55,-.3,gate);
 
 function bike(color = '#e74c2b', riderColor = '#e8dfc8') {
   const root=new THREE.Group(), body=new THREE.Group();root.add(body);
@@ -145,14 +152,23 @@ function selectBike(index){
   $('selected-bike-name').textContent=`${option.name} SELECTED`;
 }
 const rivals=[{bike:bike('#b6b69c','#39453c'),t:.09,speed:23},{bike:bike('#e8bc60','#514d42'),t:.14,speed:26},{bike:bike('#587e77','#e5ddc5'),t:.23,speed:29}];
-const state={started:false,paused:false,finished:false,speed:0,heading:0,steer:0,lap:1,lapTime:0,best:Infinity,checkpoint:0,lastT:.005,offroad:false};
+const state={started:false,paused:false,finished:false,startRemaining:0,goRemaining:0,speed:0,heading:0,steer:0,lap:1,lapTime:0,best:Infinity,checkpoint:0,lastT:.005,offroad:false};
+function updateStartLights(){
+  const waiting=state.startRemaining>0,green=state.started&&!waiting;
+  startRed.emissiveIntensity=waiting?2:0;startGreen.emissiveIntensity=green?2:0;
+  $('start-signal').classList.toggle('hidden',!state.started||state.paused||state.finished||(!waiting&&state.goRemaining<=0));
+  $('start-red').classList.toggle('lit',waiting);$('start-green').classList.toggle('lit',green);
+  const message=waiting?`WAIT · ${Math.ceil(state.startRemaining)} — RED LIGHT`:'GO!';
+  if($('start-message').textContent!==message)$('start-message').textContent=message;
+}
+function beginCountdown(){state.startRemaining=5;state.goRemaining=0;keys.clear();updateStartLights();}
 const keys=new Set();let audio,osc,gain,soundEnabled=false;
-function reset(full=false){const t=full?.005:Math.max(0,nearest(player.position.x,player.position.z).index/samples-.004);player.position.copy(curve.getPointAt(t));const tangent=curve.getTangentAt(t);state.heading=Math.atan2(tangent.x,tangent.z);state.speed=0;state.steer=0;state.lastT=t;player.rotation.y=state.heading;if(full){state.lap=1;state.lapTime=0;state.checkpoint=0;state.finished=false;rivals.forEach((r,i)=>r.t=.09+i*.07);}$('notice').textContent='FIND YOUR LINE.';}
+function reset(full=false){const t=full?.005:Math.max(0,nearest(player.position.x,player.position.z).index/samples-.004);player.position.copy(curve.getPointAt(t));const tangent=curve.getTangentAt(t);state.heading=Math.atan2(tangent.x,tangent.z);state.speed=0;state.steer=0;state.lastT=t;player.rotation.y=state.heading;if(full){state.lap=1;state.lapTime=0;state.checkpoint=0;state.finished=false;rivals.forEach((r,i)=>r.t=.09+i*.07);if(state.started)beginCountdown();}$('notice').textContent='FIND YOUR LINE.';}
 reset(true);
 // Carry existing players' records forward from the original game name.
 try{const savedBest=Number(localStorage.getItem('babuta-best')??localStorage.getItem('apex-best'));if(Number.isFinite(savedBest)&&savedBest>0){state.best=savedBest;localStorage.setItem('babuta-best',String(savedBest));}}catch{}
 function formatTime(t,html=false){const m=String(Math.floor(t/60)).padStart(2,'0'),s=String(Math.floor(t%60)).padStart(2,'0'),c=String(Math.floor(t*100)%100).padStart(2,'0');return html?`${m}:${s}<span>.${c}</span>`:`${m}:${s}.${c}`;}
-function start(){if(state.started)return;state.started=true;keys.clear();$('bike-selection').classList.add('hidden');$('intro').classList.add('dismissed');$('confirm-bike').blur();}
+function start(){if(state.started)return;state.started=true;beginCountdown();$('bike-selection').classList.add('hidden');$('intro').classList.add('dismissed');$('confirm-bike').blur();}
 function pause(force){if(!state.started||state.finished)return;state.paused=force??!state.paused;$('pause-overlay').classList.toggle('hidden',!state.paused);$('pause').textContent=state.paused?'▷':'Ⅱ';keys.clear();}
 $('start').onclick=start;$('pause').onclick=()=>pause();$('resume').onclick=()=>{if(state.finished){reset(true);$('pause-title').textContent='RIDE PAUSED.';$('pause-copy').textContent='The horizon can wait.';$('resume').textContent='BACK TO THE ROAD';$('pause-overlay').classList.add('hidden');}else pause(false);};
 bikeOptions.forEach((_,i)=>{$(`bike-option-${i}`).onclick=()=>selectBike(i);});
@@ -177,7 +193,15 @@ function drawMap(){map.clearRect(0,0,240,160);map.lineWidth=5;map.strokeStyle='#
 const cameraTarget = new THREE.Vector3(), desiredCamera=new THREE.Vector3();let last=performance.now(),hudTimer=0;
 function frame(now){
   requestAnimationFrame(frame);const dt=Math.min((now-last)/1000,.05);last=now;
-  const active=state.started&&!state.paused&&!state.finished;
+  const waiting=state.startRemaining>0;
+  if(state.started&&!state.paused&&!state.finished){
+    if(waiting){
+      state.startRemaining=Math.max(0,state.startRemaining-dt);
+      if(state.startRemaining<1e-9){state.startRemaining=0;state.goRemaining=1.5;}
+    }else state.goRemaining=Math.max(0,state.goRemaining-dt);
+  }
+  updateStartLights();
+  const active=state.started&&!state.paused&&!state.finished&&!waiting;
   if(active){
     state.lapTime+=dt;const nearestRoad=nearest(player.position.x,player.position.z);state.offroad=nearestRoad.distance>roadWidth/2;
     const throttle=keys.has('ArrowUp'),brake=keys.has('ArrowDown');
