@@ -176,8 +176,28 @@ function updateStartLights(){
   const message=waiting?`WAIT · ${Math.ceil(state.startRemaining)} — RED LIGHT`:'GO!';
   if($('start-message').textContent!==message)$('start-message').textContent=message;
 }
-function beginCountdown(){state.startRemaining=5;state.goRemaining=0;keys.clear();updateStartLights();}
-const keys=new Set();let audio,osc,gain,soundEnabled=false;
+function beginCountdown(){state.startRemaining=5;state.goRemaining=0;keys.clear();stopStartTones();if(soundEnabled){void prepareAudio();playStartTone();}updateStartLights();}
+const keys=new Set(),startTones=new Set();let audio,osc,gain,soundEnabled=true;
+async function prepareAudio(){
+  try{
+    if(!audio){audio=new AudioContext();osc=audio.createOscillator();gain=audio.createGain();osc.type='sawtooth';osc.connect(gain);gain.connect(audio.destination);gain.gain.value=0;osc.start();}
+    await audio.resume();
+  }catch{soundEnabled=false;stopStartTones();$('options-status').textContent='Game sound is not available in this browser.';updateSoundControls();}
+}
+function stopStartTones(){
+  for(const tone of startTones){tone.oscillator.stop();tone.oscillator.disconnect();tone.envelope.disconnect();}
+  startTones.clear();
+}
+function playStartTone(green=false){
+  if(!soundEnabled||!audio||state.paused)return;
+  const oscillator=audio.createOscillator(),envelope=audio.createGain(),now=audio.currentTime,duration=green?.65:.16;
+  oscillator.type='sine';oscillator.frequency.value=green?1046.5:660;
+  envelope.gain.setValueAtTime(0,now);envelope.gain.linearRampToValueAtTime(.12,now+.01);envelope.gain.exponentialRampToValueAtTime(.001,now+duration);
+  oscillator.connect(envelope);envelope.connect(audio.destination);
+  const tone={oscillator,envelope};startTones.add(tone);
+  oscillator.onended=()=>{oscillator.disconnect();envelope.disconnect();startTones.delete(tone);};
+  oscillator.start();oscillator.stop(now+duration+.02);
+}
 function reset(full=false){const t=full||state.startRemaining>0?gridT:Math.max(0,nearest(player.position.x,player.position.z).index/samples-.004);player.position.copy(curve.getPointAt(t));const tangent=curve.getTangentAt(t);state.heading=Math.atan2(tangent.x,tangent.z);state.speed=0;state.steer=0;state.lastT=t;player.rotation.y=state.heading;player.userData.body.rotation.z=0;if(full){state.lap=1;state.lapTime=0;state.checkpoint=0;state.finished=false;rivals.forEach(r=>{r.t=gridT;r.speed=0;positionRival(r);});if(state.started)beginCountdown();}$('notice').textContent='FIND YOUR LINE.';}
 reset(true);
 // Carry existing players' records forward from the original game name.
@@ -193,7 +213,7 @@ function showMenu(screen){
   $(focusTarget[screen]).focus();
 }
 function start(){if(state.started||state.screen!=='garage')return;state.started=true;state.screen='race';reset(true);$('bike-selection').classList.add('hidden');document.body.classList.remove('menu-open');$('game').setAttribute('tabindex','-1');$('game').focus();}
-function pause(force){if(!state.started||state.finished)return;state.paused=force??!state.paused;$('pause-overlay').classList.toggle('hidden',!state.paused);$('pause').textContent=state.paused?'▷':'Ⅱ';keys.clear();}
+function pause(force){if(!state.started||state.finished)return;state.paused=force??!state.paused;if(state.paused)stopStartTones();else if(soundEnabled)void prepareAudio();$('pause-overlay').classList.toggle('hidden',!state.paused);$('pause').textContent=state.paused?'▷':'Ⅱ';keys.clear();}
 $('start').onclick=()=>showMenu('garage');
 $('open-options').onclick=()=>showMenu('options');$('open-about').onclick=()=>showMenu('about');
 for(const id of ['options-back','about-back','garage-back'])$(id).onclick=()=>showMenu('welcome');
@@ -223,21 +243,18 @@ $('fullscreen').onclick=async()=>{try{if(document.fullscreenElement)await docume
 function updateSoundControls(){
   $('menu-sound').textContent=soundEnabled?'ON':'OFF';
   $('menu-sound').setAttribute('aria-pressed',String(soundEnabled));
-  $('sound').setAttribute('aria-label',soundEnabled?'Mute engine sound':'Enable engine sound');
+  $('sound').setAttribute('aria-label',soundEnabled?'Mute game sound':'Enable game sound');
+  $('sound').setAttribute('aria-pressed',String(soundEnabled));
   $('sound').innerHTML=soundEnabled?'<svg viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4zM15 8q6 4 0 8m3-11q9 7 0 14"/></svg>':'<svg viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4zM15 9l6 6m0-6-6 6"/></svg>';
 }
 $('sound').onclick=async()=>{
-  try{
-    if(!soundEnabled){
-      if(!audio){audio=new AudioContext();osc=audio.createOscillator();gain=audio.createGain();osc.type='sawtooth';osc.connect(gain);gain.connect(audio.destination);gain.gain.value=0;osc.start();}
-      await audio.resume();
-    }
-    soundEnabled=!soundEnabled;$('options-status').textContent='';
-  }catch{soundEnabled=false;$('options-status').textContent='Engine sound is not available in this browser.';}
+  soundEnabled=!soundEnabled;$('options-status').textContent='';
+  if(soundEnabled)await prepareAudio();else{stopStartTones();if(gain)gain.gain.setTargetAtTime(0,audio.currentTime,.01);}
   updateSoundControls();
 };
 $('menu-sound').onclick=()=>$('sound').onclick();
 $('menu-fullscreen').onclick=()=>$('fullscreen').onclick();
+updateSoundControls();
 showMenu('welcome');
 const map=$('minimap').getContext('2d');
 function mapPoint(p){return {x:25+(p.x+340)/430*190,y:15+(p.z+270)/540*130};}
@@ -248,8 +265,10 @@ function frame(now){
   const waiting=state.startRemaining>0;
   if(state.started&&!state.paused&&!state.finished){
     if(waiting){
+      const previousSecond=Math.ceil(state.startRemaining-1e-9);
       state.startRemaining=Math.max(0,state.startRemaining-dt);
-      if(state.startRemaining<1e-9){state.startRemaining=0;state.goRemaining=1.5;state.speed=6;for(const r of rivals)r.speed=6;}
+      if(state.startRemaining<1e-9){state.startRemaining=0;state.goRemaining=1.5;state.speed=6;for(const r of rivals)r.speed=6;playStartTone(true);}
+      else if(Math.ceil(state.startRemaining-1e-9)<previousSecond)playStartTone();
     }else state.goRemaining=Math.max(0,state.goRemaining-dt);
   }
   updateStartLights();
@@ -285,7 +304,7 @@ function frame(now){
   desiredCamera.copy(player.position).addScaledVector(forward,-8.8-state.speed*.045).addScaledVector(side,state.started?0:2.5);desiredCamera.y=4.3+state.speed*.012;
   camera.position.lerp(desiredCamera,1-Math.exp(-dt*5));cameraTarget.copy(player.position).addScaledVector(forward,10+state.speed*.13);cameraTarget.y=1.2;camera.lookAt(cameraTarget);camera.fov=THREE.MathUtils.damp(camera.fov,54+state.speed*.13,2,dt);camera.updateProjectionMatrix();
   sun.position.set(player.position.x-100,160,player.position.z+50);sun.target.position.copy(player.position);
-  if(audio){osc.frequency.setTargetAtTime(35+state.speed*2.3+(keys.has('ArrowUp')?10:0),audio.currentTime,.1);gain.gain.setTargetAtTime(soundEnabled&&active?.018:0,audio.currentTime,.15);}
+  if(audio&&osc&&gain){osc.frequency.setTargetAtTime(35+state.speed*2.3+(keys.has('ArrowUp')?10:0),audio.currentTime,.1);gain.gain.setTargetAtTime(soundEnabled&&state.started&&!state.paused&&!state.finished?.018:0,audio.currentTime,.15);}
   hudTimer+=dt;if(hudTimer>.06){hudTimer=0;$('speed').textContent=String(Math.round(state.speed*3.6)).padStart(3,'0');$('gear').textContent=state.speed<1?'N':Math.min(6,1+Math.floor(state.speed/11));$('rpm-fill').style.width=`${state.speed<1?5:20+((state.speed%11)/11)*70}%`;$('time').innerHTML=formatTime(state.lapTime,true);$('best').textContent=Number.isFinite(state.best)?formatTime(state.best):'— — : — —';$('lap').innerHTML=`${String(Math.min(state.lap,3)).padStart(2,'0')} <small>/ 03</small>`;drawMap();}
   renderer.render(scene,camera);
 }

@@ -19,7 +19,7 @@ was added. Browser visual verification was unavailable in that session.
 1. Open the welcome screen with **Start Game**, **Options**, and **About**.
    Options provides engine sound and fullscreen controls plus driving instructions;
    About explains the circuit, bikes, countdown, and best lap. Back buttons or Escape
-   return to the welcome screen. Sound defaults to off and lasts for the session.
+   return to the welcome screen. Sound defaults to on and lasts for the session.
    **Start Game** (or Enter on the welcome screen) opens the garage, where BABUTA
    R600 is selected by default. Click a card, use left/right arrows, or press 1, 2,
    or 3 to select. The garage has a **Main menu** button.
@@ -67,11 +67,14 @@ windscreen height also vary between the three player bike options.
 | R | Return to the nearest road position and stop |
 | Space / Escape / P | Pause or resume during a ride |
 | On-screen arrows | Touch driving controls on devices with coarse pointers |
-| Sound button | Enable or mute the synthesized engine sound |
+| Sound button | Enable or mute engine, countdown, and green-light sounds |
 | Fullscreen button | Toggle browser fullscreen when supported |
 
-Losing browser focus clears held keys and pauses an active ride. Engine sound is
-off by default and requires a user interaction to initialize browser audio.
+Losing browser focus clears held keys and pauses an active ride. Sound is on by
+default; confirming a bike initializes browser audio through that user interaction.
+The engine idles during the countdown. Five short beeps mark 5, 4, 3, 2, 1;
+a higher, longer tone marks green. The sound toggle mutes engine and signal sounds.
+Pause stops signal sounds and freezes their countdown; replay repeats the cues.
 
 ## Implementation details
 

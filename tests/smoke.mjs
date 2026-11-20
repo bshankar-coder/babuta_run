@@ -25,10 +25,11 @@ class Renderer {
 let nextFrame, now=0;
 const touchButtons=['ArrowLeft','ArrowRight','ArrowDown','ArrowUp'].map(key=>Object.assign(element(`touch-${key}`),{dataset:{key}}));
 element('body').classList.add('menu-open');
+const audioTones=[];
 class AudioContext {
   constructor(){this.currentTime=0;this.destination={};}
-  createOscillator(){return {connect(){},start(){},frequency:{setTargetAtTime(){}}};}
-  createGain(){return {connect(){},gain:{value:0,setTargetAtTime(){}}};}
+  createOscillator(){return {connect(){},disconnect(){},start(){if(this.type==='sine')audioTones.push(this.frequency.value);},stop(){},frequency:{setTargetAtTime(){}}};}
+  createGain(){return {connect(){},disconnect(){},gain:{value:0,setTargetAtTime(){},setValueAtTime(){},linearRampToValueAtTime(){},exponentialRampToValueAtTime(){}}};}
   async resume(){}
 }
 const sandbox = vm.createContext({
@@ -61,11 +62,12 @@ element('open-options').onclick();
 assert.equal(evaluate('state.screen'),'options');
 assert.equal(focusedId,'options-title');
 key('keydown','Enter');assert.equal(evaluate('state.started'),false,'Enter on Options cannot start the race');
-await element('menu-sound').onclick();
-assert.equal(evaluate('soundEnabled'),true,'Options enables engine sound');
+assert.equal(evaluate('soundEnabled'),true,'Sound defaults to on');
 assert.equal(element('menu-sound').attributes.get('aria-pressed'),'true');
+await element('menu-sound').onclick();
+assert.equal(evaluate('soundEnabled'),false,'Options mutes game sound');
 await element('sound').onclick();
-assert.equal(element('menu-sound').textContent,'OFF','Toolbar and Options share the same sound setting');
+assert.equal(element('menu-sound').textContent,'ON','Toolbar and Options share the same sound setting');
 await element('menu-fullscreen').onclick();assert.equal(fullscreenRequests,1,'Options requests fullscreen');
 element('options-back').onclick();assert.equal(evaluate('state.screen'),'welcome');
 element('open-about').onclick();
@@ -88,6 +90,7 @@ assert.equal(evaluate('player.userData.suit.color.getHexString()'),'343b33');
 assert.equal(evaluate('bikeOptions[selectedBike].maxSpeed'),66,'Selected bike supplies its driving stats');
 element('bike-option-0').onclick();
 element('confirm-bike').onclick();key('keydown','ArrowUp');
+assert.deepEqual(audioTones,[660],'Countdown starts with an audible five-second cue');
 assert.equal(evaluate('state.screen'),'race');
 assert.equal(element('body').classList.contains('menu-open'),false,'Race restores the gameplay HUD');
 const gridPosition=evaluate('player.position.clone()'),rivalStart=evaluate('rivals[0].t');
@@ -102,7 +105,8 @@ assertGrid();
 assert.equal(evaluate('startRed.emissiveIntensity'),2,'Red start lamp lights immediately');
 assert.equal(evaluate('startGreen.emissiveIntensity'),0,'Green lamp stays dark before the start');
 tick(120);
-key('keydown','Escape');const pausedCountdown=evaluate('state.startRemaining');tick(60);
+key('keydown','Escape');const pausedCountdown=evaluate('state.startRemaining'),pausedToneCount=audioTones.length;tick(60);
+assert.equal(audioTones.length,pausedToneCount,'Pause produces no countdown sounds');
 assert.equal(evaluate('state.startRemaining'),pausedCountdown,'Pause freezes the countdown');
 key('keydown','Escape');key('keydown','ArrowUp');tick(179);
 assert.equal(evaluate('state.speed'),0,'Throttle cannot move the bike during red');
@@ -116,6 +120,7 @@ assert.equal(evaluate('state.startRemaining'),0,'Green begins after five seconds
 assert.equal(evaluate('startRed.emissiveIntensity'),0);
 assert.equal(evaluate('startGreen.emissiveIntensity'),2,'Green start lamp lights');
 assert.equal(element('start-message').textContent,'GO!');
+assert.deepEqual(audioTones,[660,660,660,660,660,1046.5],'Five countdown beeps are followed by a distinct green-light tone');
 assert.ok(evaluate('state.speed>0&&player.position.distanceTo(curve.getPointAt(gridT))>0'), 'Player launches on the green frame');
 assert.ok(evaluate('rivals.every(r=>r.speed>0&&r.t>gridT)'), 'Every rival launches on the same green frame');
 tick(180);
@@ -137,13 +142,16 @@ assert.equal(evaluate('state.finished'),true,'Three complete laps finish the rid
 assert.ok(evaluate('Number.isFinite(state.best)'),'Best lap is recorded');
 assert.equal(Number(storage.get('babuta-best')),evaluate('state.best'),'New records use the BABUTA storage key');
 element('resume').onclick();assert.equal(evaluate('state.finished'),false);assert.equal(evaluate('state.lap'),1);
+assert.equal(audioTones.at(-1),660,'Replay repeats the countdown sound');
 assert.equal(evaluate('state.startRemaining'),5,'Replay starts a fresh five-second countdown');
 assertGrid();
 key('keydown','r');assertGrid();
 tick(300);
 assert.ok(evaluate('state.speed>0&&rivals.every(r=>r.speed>0&&r.t>gridT)'), 'All five launch on replay without held throttle');
 evaluate('reset(true)');assertGrid();
+await element('sound').onclick();const mutedToneCount=audioTones.length;
 key('keydown','ArrowUp');tick(60);
+assert.equal(audioTones.length,mutedToneCount,'Mute also silences countdown sounds');
 assert.equal(evaluate('state.speed'),0,'Replay also waits for green');
 events.get('blur')();const blurredCountdown=evaluate('state.startRemaining');tick(60);
 assert.equal(evaluate('state.startRemaining'),blurredCountdown,'Losing focus pauses the countdown');
