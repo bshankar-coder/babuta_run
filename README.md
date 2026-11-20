@@ -16,7 +16,9 @@ npm run dev
 
 Open the local URL printed by Vite. On Windows PowerShell, use `npm.cmd` if script execution policy blocks `npm`.
 
-Choose one of three bikes before riding: the balanced red BABUTA R600, agile teal SWIFT S400, or fast gold NOVA X900. Click a card or use left/right arrows (or 1/2/3), then click **Ride this bike** or press Enter. Each bike has its own appearance, acceleration, handling, and top speed.
+The welcome screen has **Start Game**, **Options**, and **About**. Start Game opens the garage. Options lets you toggle engine sound or fullscreen and review the controls. About explains the race. Use **Back to menu** or Escape to return; the garage also has a **Main menu** button. Sound starts off and your setting applies to the current session.
+
+Choose one of three bikes in the garage: the balanced red BABUTA R600, agile teal SWIFT S400, or fast gold NOVA X900. Click a card or use left/right arrows (or 1/2/3), then click **Ride this bike** or press Enter. Each bike has its own appearance, acceleration, handling, and top speed.
 
 The start gate and on-screen signal show red for five seconds, then turn green to start racing. Your bike, rivals, and lap timer wait for green. You can hold the accelerator while waiting. Pausing or losing focus pauses the countdown; **Ride again** repeats it.
 
@@ -25,7 +27,7 @@ The start gate and on-screen signal show red for five seconds, then turn green t
 - **Left / right arrows:** steer
 - **R:** return to the nearest part of the road
 - **Space / Escape / P:** pause or resume
-- **Enter:** start
+- **Enter:** open the garage from the welcome screen; confirm the bike in the garage
 
 Complete three laps of the circuit. Best lap time is saved locally in your browser. Leaving the asphalt slows the bike. Touch controls are included for mobile devices. Engine sound is optional; use the sound button in the upper right.
 

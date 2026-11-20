@@ -6,9 +6,16 @@ import * as Three from 'three';
 // Exercise the real game loop without requiring a GPU or a desktop browser.
 const elements = new Map(), events = new Map();
 const storage = new Map([['apex-best','92.5']]);
+let focusedId,fullscreenRequests=0;
 const context2d = new Proxy({ createImageData: (w,h) => ({data:new Uint8ClampedArray(w*h*4)}) }, {get:(o,k)=>k in o?o[k]:()=>{}});
 function element(id) {
-  if(!elements.has(id)) elements.set(id, {style:{},classList:{add(){},toggle(){},remove(){}},textContent:'',innerHTML:'',append(){},remove(){},setAttribute(){},focus(){},blur(){},getContext:()=>context2d});
+  if(!elements.has(id)) {
+    const classes=new Set(),attributes=new Map(),handlers=new Map();
+    elements.set(id, {style:{},attributes,handlers,
+      classList:{add:c=>classes.add(c),remove:c=>classes.delete(c),contains:c=>classes.has(c),toggle(c,force){const add=force??!classes.has(c);if(add)classes.add(c);else classes.delete(c);return add;}},
+      textContent:'',innerHTML:'',append(){},remove(){},setAttribute:(k,v)=>attributes.set(k,v),focus(){focusedId=id;},blur(){},getContext:()=>context2d,
+      addEventListener:(type,callback)=>handlers.set(type,callback),setPointerCapture(){}});
+  }
   return elements.get(id);
 }
 class Renderer {
@@ -16,9 +23,18 @@ class Renderer {
   setPixelRatio(){} setSize(){} render(){}
 }
 let nextFrame, now=0;
+const touchButtons=['ArrowLeft','ArrowRight','ArrowDown','ArrowUp'].map(key=>Object.assign(element(`touch-${key}`),{dataset:{key}}));
+element('body').classList.add('menu-open');
+class AudioContext {
+  constructor(){this.currentTime=0;this.destination={};}
+  createOscillator(){return {connect(){},start(){},frequency:{setTargetAtTime(){}}};}
+  createGain(){return {connect(){},gain:{value:0,setTargetAtTime(){}}};}
+  async resume(){}
+}
 const sandbox = vm.createContext({
   THREE:{...Three,WebGLRenderer:Renderer},
-  document:{getElementById:element,createElement:()=>element('canvas'),querySelectorAll:()=>[]},
+  document:{body:element('body'),documentElement:{async requestFullscreen(){fullscreenRequests++;}},getElementById:element,createElement:()=>element('canvas'),querySelectorAll:()=>touchButtons},
+  AudioContext,
   innerWidth:1440,innerHeight:900,devicePixelRatio:1,
   performance:{now:()=>0},setTimeout:()=>{},
   requestAnimationFrame:callback=>{nextFrame=callback;},
@@ -29,10 +45,38 @@ const code=(await readFile(new URL('../src/main.js',import.meta.url),'utf8')).re
 vm.runInContext(code,sandbox);
 const evaluate=code=>vm.runInContext(code,sandbox);
 function tick(count=1){for(let i=0;i<count;i++){now+=1000/60;nextFrame(now);}}
-function key(type,value){events.get(type)({key:value,repeat:false,preventDefault(){}});}
+function key(type,value,target){events.get(type)({key:value,target,repeat:false,preventDefault(){}});}
 tick(5);assert.equal(element('speed').textContent,'000');
 assert.equal(evaluate('state.best'),92.5,'Existing lap records survive the game rename');
 assert.equal(storage.get('babuta-best'),'92.5','Existing record migrates to the renamed storage key');
+assert.equal(evaluate('state.screen'),'welcome','Welcome is the first screen');
+assert.equal(element('bike-selection').classList.contains('hidden'),true,'Garage is hidden initially');
+assert.equal(focusedId,'start','Start Game receives initial keyboard focus');
+element('confirm-bike').onclick();
+assert.equal(evaluate('state.started'),false,'Hidden garage controls cannot skip the menu');
+touchButtons[3].handlers.get('pointerdown')({preventDefault(){},pointerId:1});
+assert.equal(evaluate('keys.size'),0,'Touch throttle cannot skip the menu');
+key('keydown','ArrowRight');assert.equal(evaluate('selectedBike'),0,'Menu arrow keys cannot change the bike');
+element('open-options').onclick();
+assert.equal(evaluate('state.screen'),'options');
+assert.equal(focusedId,'options-title');
+key('keydown','Enter');assert.equal(evaluate('state.started'),false,'Enter on Options cannot start the race');
+await element('menu-sound').onclick();
+assert.equal(evaluate('soundEnabled'),true,'Options enables engine sound');
+assert.equal(element('menu-sound').attributes.get('aria-pressed'),'true');
+await element('sound').onclick();
+assert.equal(element('menu-sound').textContent,'OFF','Toolbar and Options share the same sound setting');
+await element('menu-fullscreen').onclick();assert.equal(fullscreenRequests,1,'Options requests fullscreen');
+element('options-back').onclick();assert.equal(evaluate('state.screen'),'welcome');
+element('open-about').onclick();
+assert.equal(evaluate('state.screen'),'about');assert.equal(focusedId,'about-title');
+element('about-back').onclick();assert.equal(evaluate('state.screen'),'welcome');
+element('start').onclick();assert.equal(evaluate('state.screen'),'garage');
+assert.equal(evaluate('state.started'),false,'Start Game opens bike selection without starting the countdown');
+element('garage-back').onclick();assert.equal(evaluate('state.screen'),'welcome');
+key('keydown','Enter');assert.equal(evaluate('state.screen'),'garage','Enter opens bike selection from welcome');
+key('keydown','Escape');assert.equal(evaluate('state.screen'),'welcome','Escape returns from garage');
+element('start').onclick();
 key('keydown','ArrowUp');tick(5);
 assert.equal(evaluate('state.started'),false,'Accelerator cannot skip bike selection');
 key('keydown','ArrowRight');
@@ -44,6 +88,8 @@ assert.equal(evaluate('player.userData.suit.color.getHexString()'),'343b33');
 assert.equal(evaluate('bikeOptions[selectedBike].maxSpeed'),66,'Selected bike supplies its driving stats');
 element('bike-option-0').onclick();
 element('confirm-bike').onclick();key('keydown','ArrowUp');
+assert.equal(evaluate('state.screen'),'race');
+assert.equal(element('body').classList.contains('menu-open'),false,'Race restores the gameplay HUD');
 const gridPosition=evaluate('player.position.clone()'),rivalStart=evaluate('rivals[0].t');
 assert.equal(evaluate('startRed.emissiveIntensity'),2,'Red start lamp lights immediately');
 assert.equal(evaluate('startGreen.emissiveIntensity'),0,'Green lamp stays dark before the start');
@@ -87,4 +133,4 @@ events.get('blur')();const blurredCountdown=evaluate('state.startRemaining');tic
 assert.equal(evaluate('state.startRemaining'),blurredCountdown,'Losing focus pauses the countdown');
 assert.equal(evaluate('keys.size'),0,'Losing focus clears held throttle');
 element('bike-option-2').onclick();assert.equal(evaluate('selectedBike'),0,'Bike cannot change during a ride');
-console.log('PASS: bike selection, selected appearance/stats, red/green start lights, five-second countdown, held throttle, frozen rivals/lap timer, countdown pause/focus, acceleration, travel, steering, braking, reset, laps, and replay.');
+console.log('PASS: welcome, menu navigation/focus, Options sound/fullscreen, About, input gating, bike selection, red/green countdown, acceleration, steering, braking, pause, reset, laps, and replay.');

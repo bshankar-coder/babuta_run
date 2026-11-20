@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en">
 <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#e8dec8"><title>BABUTA - Racing Game</title></head>
-<body>
+<body class="menu-open">
   <div id="game"></div>
   <div class="vignette"></div>
   <div id="start-signal" class="hidden" role="status" aria-live="polite" aria-atomic="true">
@@ -14,7 +14,6 @@
     <div class="top-actions"><button id="sound" title="Toggle engine sound" aria-label="Enable engine sound"><svg viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4zM15 9l6 6m0-6-6 6"/></svg></button><button id="fullscreen" title="Fullscreen" aria-label="Toggle fullscreen"><svg viewBox="0 0 24 24"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/></svg></button></div>
   </header>
   <aside class="track-info"><div class="eyebrow">ARIZONA, USA <span>34°03′ N 111°05′ W</span></div><h2>Red Rock Circuit<span>01</span></h2><div class="track-meta"><span>☀ &nbsp;28°C</span><span>DRY ASPHALT</span><span id="track-length">2.4 KM</span></div></aside>
-  <section id="intro"><div class="eyebrow orange">THE ROAD IS YOURS.</div><h1>CHASE THE<br><em>HORIZON.</em></h1><p>No traffic. No limits. Just you and the next corner.</p><button id="start" class="primary">LET’S RIDE <span>↵</span></button><div class="intro-note">ARROW KEYS TO DRIVE · HEADPHONES RECOMMENDED</div></section>
   <section class="timing"><div class="timing-label">LAP <span id="lap">01 <small>/ 03</small></span></div><div class="time" id="time">00:00<span>.00</span></div><div class="best">BEST LAP <span id="best">— — : — —</span></div><div id="notice">FIND YOUR LINE.</div></section>
   <footer>
     <section class="speed"><div class="speed-top"><span class="eyebrow">VELOCITY</span><span id="gear">N</span></div><div class="speed-value"><span id="speed">000</span><span class="speed-unit">KM/H</span></div><div class="rpm"><i id="rpm-fill"></i></div><div class="speed-bottom"><span>0</span><span>4</span><span>8</span><span>12 <small>× 1000 RPM</small></span></div></section>
@@ -23,7 +22,42 @@
   </footer>
   <div id="pause-overlay" class="hidden"><div class="eyebrow">TAKE A BREATHER</div><h2 id="pause-title">RIDE PAUSED.</h2><p id="pause-copy">The horizon can wait.</p><button id="resume" class="primary">BACK TO THE ROAD</button></div>
   <div class="mobile-controls"><button data-key="ArrowLeft">←</button><button data-key="ArrowRight">→</button><button data-key="ArrowDown">↓</button><button data-key="ArrowUp">↑</button></div>
-  <section id="bike-selection" aria-labelledby="selection-title">
+  <main id="main-menu" aria-label="BABUTA main menu">
+    <div class="menu-brand"><span class="brand-mark" aria-hidden="true">B</span><span>BABUTA<small>RACING GAME</small></span></div>
+    <section id="welcome-page" class="menu-page" aria-labelledby="welcome-title">
+      <div class="eyebrow orange">WELCOME TO RED ROCK CIRCUIT</div>
+      <h1 id="welcome-title">CHASE THE<br><em>HORIZON.</em></h1>
+      <p>Pick your ride. Find your line. Make the desert yours.</p>
+      <nav class="menu-actions" aria-label="Main menu">
+        <button id="start" class="primary">START GAME <span aria-hidden="true">→</span></button>
+        <button id="open-options" class="menu-button">OPTIONS</button>
+        <button id="open-about" class="menu-button">ABOUT</button>
+      </nav>
+      <div class="menu-caption">THREE BIKES <span>/</span> THREE LAPS <span>/</span> ONE OPEN ROAD</div>
+    </section>
+    <section id="options-page" class="menu-page hidden" aria-labelledby="options-title">
+      <div class="eyebrow orange">MAKE IT YOUR RIDE</div>
+      <h2 id="options-title" tabindex="-1">OPTIONS.</h2>
+      <div class="menu-settings">
+        <div class="menu-setting"><div><h3>Engine sound</h3><p>Hear your bike as you accelerate.</p></div><button id="menu-sound" class="menu-button" aria-pressed="false" aria-label="Engine sound">OFF</button></div>
+        <div class="menu-setting"><div><h3>Fullscreen</h3><p>Take in the whole horizon.</p></div><button id="menu-fullscreen" class="menu-button">TOGGLE FULLSCREEN</button></div>
+      </div>
+      <p class="menu-controls">Arrow keys to accelerate, brake, and steer. Space, Escape, or P to pause. R to return to the road. Touch controls appear on touch devices.</p>
+      <p id="options-status" role="status" aria-live="polite"></p>
+      <button id="options-back" class="primary">BACK TO MENU</button>
+    </section>
+    <section id="about-page" class="menu-page hidden" aria-labelledby="about-title">
+      <div class="eyebrow orange">THE ROAD IS YOURS</div>
+      <h2 id="about-title" tabindex="-1">ABOUT BABUTA.</h2>
+      <p>A motorcycle racing game set on the sun-warmed roads of Red Rock Circuit. Choose from three bikes, chase the horizon, and complete three laps.</p>
+      <div class="about-facts"><div><strong>03</strong><span>BIKES TO CHOOSE</span></div><div><strong>05</strong><span>SECONDS TO GREEN</span></div><div><strong>01</strong><span>BEST LAP TO BEAT</span></div></div>
+      <p>Wait for the red light to turn green, then hold the up arrow to accelerate. Your best lap is saved in this browser when local storage is available.</p>
+      <button id="about-back" class="primary">BACK TO MENU</button>
+    </section>
+    <div class="menu-location">ARIZONA, USA <span>RED ROCK CIRCUIT / DESERT RACING</span></div>
+  </main>
+  <section id="bike-selection" class="hidden" aria-labelledby="selection-title">
+    <button id="garage-back" class="menu-button garage-back">← MAIN MENU</button>
     <svg class="bike-symbols" aria-hidden="true"><defs><symbol id="bike-profile" viewBox="0 0 320 170"><g fill="none" stroke="#30382f" stroke-width="12"><circle cx="72" cy="119" r="32"/><circle cx="250" cy="119" r="32"/></g><g fill="none" stroke="#9c9f8d" stroke-width="4"><circle cx="72" cy="119" r="21"/><circle cx="250" cy="119" r="21"/><path d="m72 119 52-50 45 50H72l32-65m65 65 54-49 27 49"/></g><path fill="#30382f" d="m78 49 57 4 22 20-53-6-40-16z"/><path fill="currentColor" d="m34 49 52-8 39 18 43-19 40 8 21 27-17 31-43 13-26-42-49-8-35-5z"/><path fill="#dedac5" d="m188 40 16-21 17 35-13-6z"/><path fill="#30382f" d="m219 59 9-8 13 6-2 6z"/><path fill="none" stroke="#979d91" stroke-width="9" stroke-linecap="round" d="m106 106-46-8"/><path fill="#e7dfc9" d="m204 66 17 4-5 9-17-4z"/><path fill="#fff" opacity=".25" d="m136 62 30-16 32 7-14 6z"/></symbol></defs></svg>
     <div class="selection-heading"><div class="eyebrow orange">BABUTA - RACING GAME / THE GARAGE</div><h2 id="selection-title">CHOOSE YOUR <em>RIDE.</em></h2><p>Three machines. One open road. Find your kind of fast.</p></div>
     <div class="bike-options" role="group" aria-label="Choose a motorcycle">

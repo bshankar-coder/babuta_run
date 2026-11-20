@@ -16,8 +16,13 @@ was added. Browser visual verification was unavailable in that session.
 
 ## Player flow
 
-1. Open the game and choose a bike on the garage screen. BABUTA R600 is selected by
-   default. Click a card, use left/right arrows, or press 1, 2, or 3 to select.
+1. Open the welcome screen with **Start Game**, **Options**, and **About**.
+   Options provides engine sound and fullscreen controls plus driving instructions;
+   About explains the circuit, bikes, countdown, and best lap. Back buttons or Escape
+   return to the welcome screen. Sound defaults to off and lasts for the session.
+   **Start Game** (or Enter on the welcome screen) opens the garage, where BABUTA
+   R600 is selected by default. Click a card, use left/right arrows, or press 1, 2,
+   or 3 to select. The garage has a **Main menu** button.
 2. Click **Ride this bike** or press Enter for a five-second red-light countdown.
    Two lamps at the start gate and an on-screen signal turn from red to green to
    release the player and rivals and start the lap timer. Holding the accelerator
@@ -47,9 +52,11 @@ windscreen height also vary between the three player bike options.
 
 | Input | Action |
 | --- | --- |
-| Left/right arrows before starting | Select a bike, wrapping through the three options |
-| 1 / 2 / 3 before starting | Select the corresponding bike |
-| Enter before starting | Confirm selection and start |
+| Left/right arrows in the garage | Select a bike, wrapping through the three options |
+| 1 / 2 / 3 in the garage | Select the corresponding bike |
+| Enter on the welcome screen | Open the garage |
+| Enter in the garage | Confirm selection and start the countdown |
+| Escape before a ride | Return to the welcome screen |
 | Up arrow during a ride | Accelerate |
 | Down arrow during a ride | Brake to a stop; there is no reverse gear |
 | Left/right arrows during a ride | Steer |
@@ -74,6 +81,10 @@ off by default and requires a user interaction to initialize browser audio.
   a lap. The race ends after three laps.
 - `bikeOptions` defines appearance and physics; `selectBike()` applies appearance,
   updates selected UI state, and refuses changes once the ride starts.
+- `state.screen` separates welcome, options, about, garage, and race input modes.
+  `showMenu()` changes visible menu panels, clears held keys, and moves focus.
+  The pre-race menu hides the gameplay HUD; driving controls cannot start a race.
+  `src/menu.css` styles the welcome, Options, and About screens.
 - `state` tracks the ride, speed, heading, steering, laps, timing, and checkpoints.
   `reset(true)` resets the race; `reset()` returns the player to nearby asphalt.
 - `frame()` handles the start countdown, movement, rivals, camera, audio, HUD, and
@@ -94,7 +105,8 @@ preview is needed. Vite normally serves `http://127.0.0.1:5173/`; use the URL it
 actually prints if that port is occupied. Stop the owned server with Ctrl+C.
 
 `npm.cmd test` runs `tests/smoke.mjs`. It executes the game module in a Node VM with
-real Three.js geometry and mocked browser/rendering interfaces. It checks bike
+real Three.js geometry and mocked browser/rendering interfaces. It checks welcome
+navigation, menu focus, Options sound/fullscreen wiring, input gating, bike
 selection, keyboard navigation, model colors and selected stats, the start gate,
 movement, steering, braking, pause, reset, lap completion, best-lap recording,
 replay, and blocking bike changes during a ride. The harness strips imports from
