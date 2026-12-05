@@ -2,6 +2,18 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
 import * as Three from 'three';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+// Run the gameplay checks on every circuit with a fresh game each time.
+if(process.argv[2]===undefined){
+  for(let i=0;i<3;i++){
+    const result=spawnSync(process.execPath,[fileURLToPath(import.meta.url),String(i)],{stdio:'inherit'});
+    if(result.status!==0)process.exit(result.status??1);
+  }
+  process.exit(0);
+}
+const testMap=Number(process.argv[2]);
 
 // Exercise the real game loop without requiring a GPU or a desktop browser.
 const elements = new Map(), events = new Map();
@@ -73,12 +85,47 @@ element('options-back').onclick();assert.equal(evaluate('state.screen'),'welcome
 element('open-about').onclick();
 assert.equal(evaluate('state.screen'),'about');assert.equal(focusedId,'about-title');
 element('about-back').onclick();assert.equal(evaluate('state.screen'),'welcome');
-element('start').onclick();assert.equal(evaluate('state.screen'),'garage');
-assert.equal(evaluate('state.started'),false,'Start Game opens bike selection without starting the countdown');
-element('garage-back').onclick();assert.equal(evaluate('state.screen'),'welcome');
-key('keydown','Enter');assert.equal(evaluate('state.screen'),'garage','Enter opens bike selection from welcome');
-key('keydown','Escape');assert.equal(evaluate('state.screen'),'welcome','Escape returns from garage');
-element('start').onclick();
+element('confirm-map').onclick();
+assert.equal(evaluate('state.screen'),'welcome','Hidden map confirmation cannot skip welcome');
+element('start').onclick();assert.equal(evaluate('state.screen'),'maps');
+assert.equal(focusedId,'map-option-0','Map selection receives focus before the garage');
+assert.equal(evaluate('state.started'),false,'Start Game opens map selection without the countdown');
+element('confirm-bike').onclick();
+assert.equal(evaluate('state.started'),false,'Bike confirmation cannot bypass map selection');
+key('keydown','ArrowUp');tick(5);
+assert.equal(evaluate('keys.size'),0,'Accelerator is not held while choosing a map');
+key('keydown','ArrowRight');assert.equal(evaluate('selectedMap'),1);
+assert.equal(evaluate('selectedBike'),0,'Map navigation cannot change the bike');
+assert.equal(element('map-option-1').attributes.get('aria-pressed'),'true');
+key('keydown','ArrowLeft');assert.equal(evaluate('selectedMap'),0);
+key('keydown','ArrowLeft');assert.equal(evaluate('selectedMap'),2,'Map navigation wraps');
+key('keydown','Escape');assert.equal(evaluate('state.screen'),'welcome');
+key('keydown','Enter');assert.equal(evaluate('state.screen'),'maps','Enter opens maps from welcome');
+const mapLengths=[];
+for(let i=0;i<3;i++){
+  element(`map-option-${i}`).onclick();tick();
+  assert.equal(evaluate('selectedMap'),i,'Map cards select the corresponding circuit');
+  key('keydown','Enter');assert.equal(evaluate('state.screen'),'garage','Map confirmation opens the garage');
+  assert.equal(evaluate('state.started'),false,'Map confirmation does not start the race');
+  assert.equal(evaluate('activeMap'),i);
+  assert.equal(element('track-name').textContent,evaluate('mapOptions[selectedMap].name'));
+  assert.equal(element('garage-map-name').textContent,element('track-name').textContent);
+  assert.ok(element(`map-path-${i}`).attributes.get('d').length>100,'Every map has a route preview');
+  mapLengths.push(evaluate('length'));
+  assert.ok(evaluate('obstacles.length>100'),'Every circuit has scenery collisions');
+  assert.ok(evaluate('mapWorlds.get(activeMap).root.parent===scene'),'Chosen road and scenery are attached');
+  assert.ok(evaluate('[...mapWorlds.values()].filter(w=>w.root.parent===scene).length===1'),'Only the chosen map is visible');
+  assert.ok(evaluate('points.every(p=>{const q=mapPoint(p);return q.x>=24&&q.x<=216&&q.y>=14&&q.y<=146;})'),'Minimap fits every circuit');
+  assert.equal(evaluate('state.best'),i===0?92.5:Infinity,'Every circuit has a separate best lap');
+  key('keydown','Escape');assert.equal(evaluate('state.screen'),'maps','Escape in the garage returns to maps');
+}
+assert.equal(new Set(mapLengths.map(Math.round)).size,3,'All maps have distinct road layouts and lengths');
+const originalWorld=evaluate('mapWorlds.get(0).root.uuid');
+element('map-option-0').onclick();element('confirm-map').onclick();
+assert.equal(evaluate('mapWorlds.get(0).root.uuid'),originalWorld,'Revisiting a map reuses its resources');
+element('garage-back').onclick();assert.equal(evaluate('state.screen'),'maps','Change Map returns to maps');
+key('keydown',String(testMap+1));element('confirm-map').onclick();
+assert.equal(evaluate('activeMap'),testMap,'Number keys choose the map to race');
 key('keydown','ArrowUp');tick(5);
 assert.equal(evaluate('state.started'),false,'Accelerator cannot skip bike selection');
 key('keydown','ArrowRight');
@@ -244,7 +291,11 @@ for(let i=0;i<3;i++){
 }
 assert.equal(evaluate('state.finished'),true,'Three complete laps finish the ride');
 assert.ok(evaluate('Number.isFinite(state.best)'),'Best lap is recorded');
-assert.equal(Number(storage.get('babuta-best')),evaluate('state.best'),'New records use the BABUTA storage key');
+assert.equal(Number(storage.get(evaluate('bestLapKey()'))),evaluate('state.best'),'Records use the chosen map storage key');
+if(testMap!==0)assert.equal(storage.get('babuta-best'),'92.5','Other maps preserve the original circuit record');
+const recordedBest=evaluate('state.best');
+evaluate('state.best=Infinity;loadMapBest()');
+assert.equal(evaluate('state.best'),recordedBest,'The chosen map record reloads from storage');
 element('resume').onclick();assert.equal(evaluate('state.finished'),false);assert.equal(evaluate('state.lap'),1);
 assert.equal(audioTones.at(-1),660,'Replay repeats the countdown sound');
 assert.equal(evaluate('state.startRemaining'),5,'Replay starts a fresh five-second countdown');
@@ -262,4 +313,6 @@ events.get('blur')();const blurredCountdown=evaluate('state.startRemaining');tic
 assert.equal(evaluate('state.startRemaining'),blurredCountdown,'Losing focus pauses the countdown');
 assert.equal(evaluate('keys.size'),0,'Losing focus clears held throttle');
 element('bike-option-2').onclick();assert.equal(evaluate('selectedBike'),0,'Bike cannot change during a ride');
-console.log('PASS: menus, sound controls and countdown cues, bike selection, red/green launch, acceleration, steering, braking, keyboard/touch reverse, collisions, pause, reset, laps, and replay.');
+element(`map-option-${(testMap+1)%3}`).onclick();element('confirm-map').onclick();
+assert.equal(evaluate('activeMap'),testMap,'Maps cannot change during a ride');
+console.log(`PASS (${evaluate('mapOptions[activeMap].name')}): map-first menus, world selection and reuse, separate records, bike selection, audio, countdown, driving, reverse, collisions, pause, reset, finish-line laps, and replay.`);

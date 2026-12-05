@@ -37,6 +37,32 @@ body.menu-open .mobile-controls { display: none; }
 .about-facts strong { font: 700 40px 'Barlow Condensed', Impact, sans-serif; color: #d75430; }
 .about-facts span { font-size: 9px; letter-spacing: 1px; color: #59664e; }
 .garage-back { align-self: flex-start; margin-bottom: 24px; }
+#maps-page { width: min(100%, 1100px); }
+#main-menu.choosing-map { background: linear-gradient(140deg, #f0e8d9fa, #e6d4b9f5); }
+#maps-page > .eyebrow { margin-top: 28px; }
+#maps-page h2 em { color: #e7512c; font-style: normal; }
+.map-options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; margin-top: 26px; }
+.map-option { display: flex; flex-direction: column; min-width: 0; padding: 22px; text-align: left; border: 2px solid #a7a99466; border-radius: 8px; background: #f5f0e7b3; color: #30382f; transition: border-color .2s, background .2s; }
+.map-option:hover { background: #fff9ef; border-color: #997a54; }
+.map-option.selected { border-color: #e7512c; background: #fcf8ef; box-shadow: 0 8px 32px #4d432411; }
+.map-category { display: flex; justify-content: space-between; gap: 8px; font-size: 10px; letter-spacing: 1.4px; font-weight: 700; }
+.map-check { color: #e7512c; visibility: hidden; }
+.selected .map-check { visibility: visible; }
+.map-option svg { width: 100%; height: 135px; margin: 12px 0; border-radius: 6px; background: #d7bc8d38; }
+.map-option path { fill: none; stroke: #a56d49; stroke-width: 7; stroke-linecap: round; stroke-linejoin: round; }
+.map-option.selected path { stroke: #e7512c; }
+.map-option strong { font: 700 29px 'Barlow Condensed', Impact, sans-serif; }
+.map-description { font-size: 13px; line-height: 1.6; color: #626c58; margin-top: 10px; flex: 1; }
+.map-stats { display: flex; justify-content: space-between; border-top: 1px solid #73806340; margin-top: 20px; padding-top: 16px; font-size: 10px; letter-spacing: 1.4px; font-weight: 700; }
+#selected-map-name { color: #59664e; font-size: 12px; font-weight: 600; letter-spacing: 1.5px; text-align: center; }
+#confirm-map { min-width: 230px; }
+.track-info h2 b { font-weight: inherit; }
+@media (max-width: 760px) {
+  .map-options { grid-template-columns: 1fr; gap: 12px; }
+  .map-option { padding: 18px; }
+  .map-option svg { height: 120px; margin: 10px 0; }
+  #maps-page .selection-help { text-align: center; font-size: 10px; line-height: 1.8; }
+}
 @media (max-width: 600px) {
   #main-menu { padding: 24px; background: linear-gradient(140deg, #f0e8d9fa, #e6d4b9ed); }
   .menu-page { padding: 32px 0; }

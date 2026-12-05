@@ -13,7 +13,7 @@
     <div class="session"><span class="live-dot"></span> FREE RIDE <span class="session-divider">/</span> <span>RACING GAME</span></div>
     <div class="top-actions"><button id="sound" title="Toggle engine sound" aria-label="Enable engine sound"><svg viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4zM15 9l6 6m0-6-6 6"/></svg></button><button id="fullscreen" title="Fullscreen" aria-label="Toggle fullscreen"><svg viewBox="0 0 24 24"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/></svg></button></div>
   </header>
-  <aside class="track-info"><div class="eyebrow">ARIZONA, USA <span>34°03′ N 111°05′ W</span></div><h2>Red Rock Circuit<span>01</span></h2><div class="track-meta"><span>☀ &nbsp;28°C</span><span>DRY ASPHALT</span><span id="track-length">2.4 KM</span></div></aside>
+  <aside class="track-info"><div class="eyebrow">ARIZONA, USA <span>34°03′ N 111°05′ W</span></div><h2><b id="track-name">Red Rock Circuit</b><span id="track-number">01</span></h2><div class="track-meta"><span>☀ &nbsp;28°C</span><span>DRY ASPHALT</span><span id="track-length">2.4 KM</span></div></aside>
   <section class="timing"><div class="timing-label">LAP <span id="lap">01 <small>/ 03</small></span></div><div class="time" id="time">00:00<span>.00</span></div><div class="best">BEST LAP <span id="best">— — : — —</span></div><div id="notice">FIND YOUR LINE.</div></section>
   <footer>
     <section class="speed"><div class="speed-top"><span class="eyebrow">VELOCITY</span><span id="gear">N</span></div><div class="speed-value"><span id="speed">000</span><span class="speed-unit">KM/H</span></div><div class="rpm"><i id="rpm-fill"></i></div><div class="speed-bottom"><span>0</span><span>4</span><span>8</span><span>12 <small>× 1000 RPM</small></span></div></section>
@@ -25,15 +25,42 @@
   <main id="main-menu" aria-label="BABUTA main menu">
     <div class="menu-brand"><span class="brand-mark" aria-hidden="true">B</span><span>BABUTA<small>RACING GAME</small></span></div>
     <section id="welcome-page" class="menu-page" aria-labelledby="welcome-title">
-      <div class="eyebrow orange">WELCOME TO RED ROCK CIRCUIT</div>
+      <div class="eyebrow orange">THREE CIRCUITS. ONE DESERT HORIZON.</div>
       <h1 id="welcome-title">CHASE THE<br><em>HORIZON.</em></h1>
-      <p>Pick your ride. Find your line. Make the desert yours.</p>
+      <p>Choose your circuit. Pick your ride. Make the desert yours.</p>
       <nav class="menu-actions" aria-label="Main menu">
         <button id="start" class="primary">START GAME <span aria-hidden="true">→</span></button>
         <button id="open-options" class="menu-button">OPTIONS</button>
         <button id="open-about" class="menu-button">ABOUT</button>
       </nav>
-      <div class="menu-caption">THREE BIKES <span>/</span> THREE LAPS <span>/</span> ONE OPEN ROAD</div>
+      <div class="menu-caption">THREE MAPS <span>/</span> THREE BIKES <span>/</span> THREE LAPS</div>
+    </section>
+    <section id="maps-page" class="menu-page hidden" aria-labelledby="maps-title">
+      <button id="maps-back" class="menu-button">&#8592; MAIN MENU</button>
+      <div class="eyebrow orange">STEP 01 / CHOOSE YOUR CIRCUIT</div>
+      <h2 id="maps-title">FIND YOUR <em>HORIZON.</em></h2>
+      <p>Three desert roads. Three different rhythms. Choose a map, then your bike.</p>
+      <div class="map-options" role="group" aria-label="Choose a racing map">
+        <button id="map-option-0" class="map-option selected" aria-pressed="true">
+          <span class="map-category">01 / BALANCED <span class="map-check" aria-hidden="true">&#10003;</span></span>
+          <svg viewBox="0 0 280 160" aria-hidden="true"><path id="map-path-0"/></svg>
+          <strong>Red Rock Circuit</strong><span class="map-description">Sweeping bends and open desert. The original BABUTA circuit.</span>
+          <span class="map-stats"><span id="map-length-0"></span><span>3 LAPS</span></span>
+        </button>
+        <button id="map-option-1" class="map-option" aria-pressed="false">
+          <span class="map-category">02 / TECHNICAL <span class="map-check" aria-hidden="true">&#10003;</span></span>
+          <svg viewBox="0 0 280 160" aria-hidden="true"><path id="map-path-1"/></svg>
+          <strong>Copper Canyon</strong><span class="map-description">A winding canyon loop. Link tight corners and find your rhythm.</span>
+          <span class="map-stats"><span id="map-length-1"></span><span>3 LAPS</span></span>
+        </button>
+        <button id="map-option-2" class="map-option" aria-pressed="false">
+          <span class="map-category">03 / HIGH SPEED <span class="map-check" aria-hidden="true">&#10003;</span></span>
+          <svg viewBox="0 0 280 160" aria-hidden="true"><path id="map-path-2"/></svg>
+          <strong>Sun Dune Speedway</strong><span class="map-description">Long straights across golden dunes. Open the throttle and chase the sun.</span>
+          <span class="map-stats"><span id="map-length-2"></span><span>3 LAPS</span></span>
+        </button>
+      </div>
+      <div class="selection-bottom"><span id="selected-map-name" role="status" aria-live="polite">RED ROCK CIRCUIT SELECTED</span><button id="confirm-map" class="primary">CHOOSE YOUR BIKE</button><span class="selection-help">&#8592; &#8594; OR 1 / 2 / 3 TO CHOOSE · ENTER TO CONTINUE</span></div>
     </section>
     <section id="options-page" class="menu-page hidden" aria-labelledby="options-title">
       <div class="eyebrow orange">MAKE IT YOUR RIDE</div>
@@ -49,17 +76,17 @@
     <section id="about-page" class="menu-page hidden" aria-labelledby="about-title">
       <div class="eyebrow orange">THE ROAD IS YOURS</div>
       <h2 id="about-title" tabindex="-1">ABOUT BABUTA.</h2>
-      <p>A motorcycle racing game set on the sun-warmed roads of Red Rock Circuit. Choose from three bikes, chase the horizon, and complete three laps.</p>
+      <p>A motorcycle racing game set on three sun-warmed desert circuits: Red Rock Circuit, Copper Canyon, and Sun Dune Speedway. Choose your map, pick one of three bikes, and complete three laps.</p>
       <div class="about-facts"><div><strong>03</strong><span>BIKES TO CHOOSE</span></div><div><strong>05</strong><span>SECONDS TO GREEN</span></div><div><strong>01</strong><span>BEST LAP TO BEAT</span></div></div>
-      <p>Wait for the red light to turn green, then hold the up arrow to accelerate. Your best lap is saved in this browser when local storage is available.</p>
+      <p>Wait for the red light to turn green, then hold the up arrow to accelerate. Each map has its own best lap, saved in this browser when local storage is available.</p>
       <button id="about-back" class="primary">BACK TO MENU</button>
     </section>
-    <div class="menu-location">ARIZONA, USA <span>RED ROCK CIRCUIT / DESERT RACING</span></div>
+    <div class="menu-location">ARIZONA, USA <span>BABUTA / DESERT RACING</span></div>
   </main>
   <section id="bike-selection" class="hidden" aria-labelledby="selection-title">
-    <button id="garage-back" class="menu-button garage-back">← MAIN MENU</button>
+    <button id="garage-back" class="menu-button garage-back">← CHANGE MAP</button>
     <svg class="bike-symbols" aria-hidden="true"><defs><symbol id="bike-profile" viewBox="0 0 320 170"><g fill="none" stroke="#30382f" stroke-width="12"><circle cx="72" cy="119" r="32"/><circle cx="250" cy="119" r="32"/></g><g fill="none" stroke="#9c9f8d" stroke-width="4"><circle cx="72" cy="119" r="21"/><circle cx="250" cy="119" r="21"/><path d="m72 119 52-50 45 50H72l32-65m65 65 54-49 27 49"/></g><path fill="#30382f" d="m78 49 57 4 22 20-53-6-40-16z"/><path fill="currentColor" d="m34 49 52-8 39 18 43-19 40 8 21 27-17 31-43 13-26-42-49-8-35-5z"/><path fill="#dedac5" d="m188 40 16-21 17 35-13-6z"/><path fill="#30382f" d="m219 59 9-8 13 6-2 6z"/><path fill="none" stroke="#979d91" stroke-width="9" stroke-linecap="round" d="m106 106-46-8"/><path fill="#e7dfc9" d="m204 66 17 4-5 9-17-4z"/><path fill="#fff" opacity=".25" d="m136 62 30-16 32 7-14 6z"/></symbol></defs></svg>
-    <div class="selection-heading"><div class="eyebrow orange">BABUTA - RACING GAME / THE GARAGE</div><h2 id="selection-title">CHOOSE YOUR <em>RIDE.</em></h2><p>Three machines. One open road. Find your kind of fast.</p></div>
+    <div class="selection-heading"><div class="eyebrow orange">STEP 02 / THE GARAGE / <span id="garage-map-name">Red Rock Circuit</span></div><h2 id="selection-title">CHOOSE YOUR <em>RIDE.</em></h2><p>Three machines. One open road. Find your kind of fast.</p></div>
     <div class="bike-options" role="group" aria-label="Choose a motorcycle">
       <button id="bike-option-0" class="bike-option selected" aria-pressed="true" style="--bike-color:#e74c2b"><span class="bike-category">01 / SPORT <span class="selection-check" aria-hidden="true">✓</span></span><svg class="bike-illustration" aria-hidden="true"><use href="#bike-profile"/></svg><span class="bike-name">BABUTA R600</span><span class="bike-description">The all-rounder. Built to find your line.</span><span class="bike-specs"><span>TOP SPEED<strong>220 <small>KM/H</small></strong></span><span>HANDLING<strong>BALANCED</strong></span></span></button>
       <button id="bike-option-1" class="bike-option" aria-pressed="false" style="--bike-color:#527e78"><span class="bike-category">02 / STREET <span class="selection-check" aria-hidden="true">✓</span></span><svg class="bike-illustration" aria-hidden="true"><use href="#bike-profile"/></svg><span class="bike-name">SWIFT S400</span><span class="bike-description">Quick off the line. Light through the corners.</span><span class="bike-specs"><span>TOP SPEED<strong>194 <small>KM/H</small></strong></span><span>HANDLING<strong>AGILE</strong></span></span></button>

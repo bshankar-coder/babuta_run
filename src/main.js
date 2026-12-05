@@ -51,51 +51,24 @@ scene.environment=reflections;scene.environmentIntensity=.65;
 const mat = (color, roughness = .9) => new THREE.MeshStandardMaterial({ color, roughness });
 const sand = mat('#c5ad79'), asphalt = mat('#414643'), white = mat('#ede7ca'), red = mat('#c85b39');
 // Simple ground-plane hit areas keep arcade collisions inexpensive.
-const obstacles=[],bikeRadius=.8;
+let obstacles=[],trackRoot=scene;
+const bikeRadius=.8;
 function addObstacle(x,z,radius){obstacles.push({x,z,radius});}
-function mesh(geo, material, x = 0, y = 0, z = 0, parent = scene) {
+function mesh(geo, material, x = 0, y = 0, z = 0, parent = trackRoot) {
   const obj = new THREE.Mesh(geo, material); obj.position.set(x, y, z); obj.castShadow = true; obj.receiveShadow = true; parent.add(obj); return obj;
 }
 const ground = mesh(new THREE.PlaneGeometry(4000, 4000), sand); ground.rotation.x = -Math.PI / 2;
-// One closed spline is shared by the road, AI riders, lap gates and minimap.
-const curve = new THREE.CatmullRomCurve3([
-  new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0, 130), new THREE.Vector3(-75, 0, 230),
-  new THREE.Vector3(-200, 0, 230), new THREE.Vector3(-285, 0, 130), new THREE.Vector3(-260, 0, -10),
-  new THREE.Vector3(-325, 0, -120), new THREE.Vector3(-225, 0, -235), new THREE.Vector3(-85, 0, -245),
-  new THREE.Vector3(30, 0, -160), new THREE.Vector3(70, 0, -70)
-], true, 'catmullrom', .45);
-const samples = 900, roadWidth = 13.5, points = curve.getSpacedPoints(samples), length = curve.getLength();
-const curbPaint=mat('#ffffff');curbPaint.vertexColors=true;
-$('track-length').textContent = `${(length / 1000).toFixed(1)} KM`;
-function strip(inner, outer, material, height = .025) {
-  const vertices = [], indices = [],uvs=[];
-  for (let i = 0; i <= samples; i++) {
-    const p = points[i], t = curve.getTangentAt(i / samples), n = new THREE.Vector3(t.z, 0, -t.x);
-    for (const offset of [inner, outer]){vertices.push(p.x + n.x * offset, height, p.z + n.z * offset);uvs.push(offset,i/samples*length);}
-    if (i < samples) { const a = i * 2; indices.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
-  }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));g.setIndex(indices);g.computeVertexNormals();
-  if(Array.isArray(material)){
-    const colored=g.toNonIndexed(),colors=[];
-    for(let i=0;i<samples;i++){const c=material[Math.floor(i/4)%2].color;for(let v=0;v<6;v++)colors.push(c.r,c.g,c.b);}
-    colored.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));g.dispose();
-    const curb=mesh(colored,curbPaint);curb.castShadow=false;return curb;
-  }
-  const m = mesh(g, material); m.castShadow = false; return m;
-}
-strip(-roadWidth / 2 - 2, roadWidth / 2 + 2, mat('#b6a17b'), .015);
-strip(-roadWidth / 2, roadWidth / 2, asphalt, .035);
-strip(-6.36, -6.22, white, .045); strip(6.22, 6.36, white, .045);
-strip(-7.05,-6.76,[red,white],.065);strip(6.76,7.05,[red,white],.065);
-for (let i = 0; i < samples; i += 6) {
-  const p = points[i], t = curve.getTangentAt(i / samples), angle = Math.atan2(t.x, t.z);
-  const dash = mesh(new THREE.BoxGeometry(.13, .012, 3.3), white, p.x, .055, p.z);dash.rotation.y = angle;dash.castShadow = false;
-  if (i % 12 === 0) for (const side of [-1, 1]) {
-    const post = mesh(new THREE.BoxGeometry(.14, .9, .14), white, p.x + t.z * 8 * side, .45, p.z - t.x * 8 * side);post.rotation.y = angle;
-    addObstacle(post.position.x,post.position.z,.13);
-    const reflector = mesh(new THREE.BoxGeometry(.18, .12, .18), red, post.position.x, .78, post.position.z); reflector.rotation.y = angle;
-  }
-}
+// Every circuit shares the same racing rules and desert environment.
+const mapOptions=[
+  {id:'red-rock',name:'Red Rock Circuit',style:'BALANCED',description:'Sweeping bends and open desert. The original BABUTA circuit.',sand:'#c5ad79',horizon:'#efd0aa',sky:'#6ca3bd',seed:173,
+   route:[[0,0],[0,130],[-75,230],[-200,230],[-285,130],[-260,-10],[-325,-120],[-225,-235],[-85,-245],[30,-160],[70,-70]]},
+  {id:'copper-canyon',name:'Copper Canyon',style:'TECHNICAL',description:'A winding canyon loop. Link tight corners and find your rhythm.',sand:'#b28c66',horizon:'#edba98',sky:'#829fae',seed:391,
+   route:[[0,0],[0,140],[-70,230],[-160,190],[-240,240],[-340,170],[-300,60],[-390,-40],[-330,-160],[-210,-200],[-130,-120],[-40,-220],[70,-170],[85,-65]]},
+  {id:'sun-dune',name:'Sun Dune Speedway',style:'HIGH SPEED',description:'Long straights across golden dunes. Open the throttle and chase the sun.',sand:'#d4b779',horizon:'#f4d6a2',sky:'#80b3c5',seed:719,
+   route:[[0,0],[0,200],[-55,320],[-180,360],[-390,330],[-470,210],[-470,-100],[-400,-260],[-220,-300],[-50,-260],[65,-140],[65,-60]]},
+];
+const samples=900,roadWidth=13.5,mapWorlds=new Map();
+let selectedMap=0,activeMap=0,curve,points,length,startP,startT,startAngle,startRed,startGreen,gridT;
 // Sand grain and asphalt aggregate are generated locally.
 const textureCanvas = document.createElement('canvas'); textureCanvas.width = textureCanvas.height = 128;
 const tx = textureCanvas.getContext('2d');let seed = 173;
@@ -108,59 +81,11 @@ const roadPixels=new Uint8Array(128*128*4);let roadSeed=821;
 for(let i=0;i<roadPixels.length;i+=4){roadSeed=(roadSeed*16807)%2147483647;const value=155+roadSeed/2147483647*85;roadPixels.set([value,value,value,255],i);}
 const roadTexture=new THREE.DataTexture(roadPixels,128,128);roadTexture.wrapS=roadTexture.wrapT=THREE.RepeatWrapping;roadTexture.repeat.set(.65,.65);roadTexture.colorSpace=THREE.SRGBColorSpace;roadTexture.magFilter=THREE.LinearFilter;roadTexture.minFilter=THREE.LinearMipmapLinearFilter;roadTexture.generateMipmaps=true;roadTexture.needsUpdate=true;
 asphalt.map=roadTexture;asphalt.bumpMap=roadTexture;asphalt.bumpScale=.018;asphalt.roughness=.96;
-const sceneryMeshes=[];
-function batchScenery(){
-  const batches=new Map();
-  for(const object of sceneryMeshes){
-    object.updateWorldMatrix(true,false);const key=`${object.geometry.id}:${object.material.id}`;
-    if(!batches.has(key))batches.set(key,[]);batches.get(key).push(object);
-  }
-  for(const objects of batches.values()){
-    const batch=new THREE.InstancedMesh(objects[0].geometry,objects[0].material,objects.length);
-    batch.castShadow=true;batch.receiveShadow=true;
-    objects.forEach((object,i)=>{batch.setMatrixAt(i,object.matrixWorld);object.removeFromParent();});
-    batch.instanceMatrix.needsUpdate=true;batch.computeBoundingSphere();scene.add(batch);
-  }
-}
-const rockMaterials = ['#af8061','#ba8c65','#c39870','#b68b67','#d0a87c'].map(c=>mat(c));
-const rockGeo = new THREE.DodecahedronGeometry(1, 0);
 function nearest(x, z) {
   let best = Infinity, index = 0;
   for(let i=0;i<samples;i++){const d=(points[i].x-x)**2+(points[i].z-z)**2;if(d<best){best=d;index=i;}}
   return { distance: Math.sqrt(best), index, p: points[index] };
 }
-for (let i = 0; i < 450; i++) {
-  const x = random() * 1700 - 1000, z = random() * 1500 - 700;
-  if(nearest(x,z).distance < 20) continue;
-  const size = random() < .17 ? 14 + random()*38 : 1 + random()*5;
-  const rock = mesh(rockGeo, rockMaterials[i%5],x,size*.35-1,z);
-  rock.scale.set(size*(1+random()),size*(.6+random()*.8),size*(.7+random()));rock.rotation.set(random()*.2,random()*6,random()*.15);
-  // Keep the full rock footprint clear of the racing surface.
-  const radius=Math.max(rock.scale.x,rock.scale.y,rock.scale.z);
-  const clearance=nearest(x,z).distance-10;
-  if(radius>clearance)rock.scale.multiplyScalar(clearance/radius);
-  addObstacle(x,z,Math.min(radius,clearance));
-  sceneryMeshes.push(rock);
-}
-// Layered mesas form a broad, low-poly desert skyline.
-for (let i=0;i<38;i++) {
-  const a=i/38*Math.PI*2, radius=650+random()*250, h=45+random()*100;
-  const mountain=mesh(new THREE.CylinderGeometry(15+random()*30,70+random()*90,h,5+Math.floor(random()*3)),rockMaterials[i%5],Math.cos(a)*radius-100,h*.42,Math.sin(a)*radius);
-  mountain.rotation.y=random()*6; mountain.castShadow=false;
-  mesh(new THREE.CylinderGeometry(18,27,h*.12,6),rockMaterials[(i+1)%5],mountain.position.x,h*.95,mountain.position.z);
-}
-const cactusMat = mat('#727e4c');
-const cactusTrunk=new THREE.CylinderGeometry(.23,.28,3.7,9),cactusArm=new THREE.CylinderGeometry(.16,.18,.9,8),cactusTip=new THREE.CylinderGeometry(.16,.18,1.2,8);
-function cactus(x,z,scale){
- const group=new THREE.Group();group.position.set(x,0,z);group.scale.setScalar(scale);scene.add(group);
- addObstacle(x,z,1.1*scale);
- sceneryMeshes.push(mesh(cactusTrunk,cactusMat,0,1.85,0,group));
- for(const side of [-1,1]){const arm=mesh(cactusArm,cactusMat,side*.5,side===1?2:1.3,0,group);arm.rotation.z=Math.PI/2;sceneryMeshes.push(arm,mesh(cactusTip,cactusMat,side*.9,side===1?2.5:1.8,0,group));}
-}
-for(let i=0;i<160;i++){const x=random()*950-620,z=random()*850-420;if(nearest(x,z).distance>15)cactus(x,z,.6+random()*1.3);}
-batchScenery();
-// Start / finish stripe.
-const startP=curve.getPointAt(.025), startT=curve.getTangentAt(.025), startAngle=Math.atan2(startT.x,startT.z);
 function crossesStartLine(fromX,fromZ,toX,toZ){
   const before=(fromX-startP.x)*startT.x+(fromZ-startP.z)*startT.z;
   const after=(toX-startP.x)*startT.x+(toZ-startP.z)*startT.z;
@@ -169,20 +94,126 @@ function crossesStartLine(fromX,fromZ,toX,toZ){
   const x=fromX+(toX-fromX)*fraction-startP.x,z=fromZ+(toZ-fromZ)*fraction-startP.z;
   return Math.abs(x*startT.z-z*startT.x)<=roadWidth/2;
 }
-const startGroup=new THREE.Group();startGroup.position.copy(startP);startGroup.rotation.y=startAngle;scene.add(startGroup);
-for(let x=0;x<16;x++)for(let z=0;z<3;z++)mesh(new THREE.BoxGeometry(.8,.015,.8),(x+z)%2?asphalt:white,(x-7.5)*.8,.06,(z-1)*.8,startGroup);
-function labelTexture(text){const c=document.createElement('canvas');c.width=512;c.height=128;const ctx=c.getContext('2d');ctx.fillStyle='#313a30';ctx.fillRect(0,0,512,128);ctx.fillStyle='#f1e8d4';ctx.font='bold italic 42px Arial';ctx.textAlign='center';ctx.fillText(text,256,90);return new THREE.CanvasTexture(c);}
-const gate=new THREE.Group();gate.position.copy(startP);gate.rotation.y=startAngle;scene.add(gate);
-for(const side of [-1,1])mesh(new THREE.BoxGeometry(.28,7,.28),mat('#575e4e'),side*8,3.5,0,gate);
-for(const side of [-1,1])addObstacle(startP.x+startT.z*8*side,startP.z-startT.x*8*side,.2);
-mesh(new THREE.BoxGeometry(16.5,1.4,.25),new THREE.MeshStandardMaterial({map:labelTexture('BABUTA - Racing Game')}),0,6.9,0,gate);
-// Two lamps face the riders waiting behind the start gate.
-mesh(new THREE.BoxGeometry(3.4,1.25,.5),mat('#242a27'),0,5.55,0,gate);
-const startRed=new THREE.MeshStandardMaterial({color:'#ff493b',emissive:'#ff2818',emissiveIntensity:0});
-const startGreen=new THREE.MeshStandardMaterial({color:'#35ed78',emissive:'#19ff61',emissiveIntensity:0});
-const startLampGeometry=new THREE.SphereGeometry(.43,20,12);
-mesh(startLampGeometry,startRed,.85,5.55,-.3,gate);
-mesh(startLampGeometry,startGreen,-.85,5.55,-.3,gate);
+
+// Retain each lazily built circuit so returning to a map reuses its GPU resources.
+function buildMap(index){
+  trackRoot=new THREE.Group();obstacles=[];seed=mapOptions[index].seed;
+  // One closed spline is shared by the road, AI riders, lap gates and minimap.
+  curve = new THREE.CatmullRomCurve3(mapOptions[index].route.map(([x,z])=>new THREE.Vector3(x,0,z)),true,'catmullrom',.45);
+  points=curve.getSpacedPoints(samples);length=curve.getLength();gridT=.025-5/length;
+  const curbPaint=mat('#ffffff');curbPaint.vertexColors=true;
+  $('track-length').textContent = `${(length / 1000).toFixed(1)} KM`;
+  function strip(inner, outer, material, height = .025) {
+    const vertices = [], indices = [],uvs=[];
+    for (let i = 0; i <= samples; i++) {
+      const p = points[i], t = curve.getTangentAt(i / samples), n = new THREE.Vector3(t.z, 0, -t.x);
+      for (const offset of [inner, outer]){vertices.push(p.x + n.x * offset, height, p.z + n.z * offset);uvs.push(offset,i/samples*length);}
+      if (i < samples) { const a = i * 2; indices.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));g.setIndex(indices);g.computeVertexNormals();
+    if(Array.isArray(material)){
+      const colored=g.toNonIndexed(),colors=[];
+      for(let i=0;i<samples;i++){const c=material[Math.floor(i/4)%2].color;for(let v=0;v<6;v++)colors.push(c.r,c.g,c.b);}
+      colored.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));g.dispose();
+      const curb=mesh(colored,curbPaint);curb.castShadow=false;return curb;
+    }
+    const m = mesh(g, material); m.castShadow = false; return m;
+  }
+  strip(-roadWidth / 2 - 2, roadWidth / 2 + 2, mat('#b6a17b'), .015);
+  strip(-roadWidth / 2, roadWidth / 2, asphalt, .035);
+  strip(-6.36, -6.22, white, .045); strip(6.22, 6.36, white, .045);
+  strip(-7.05,-6.76,[red,white],.065);strip(6.76,7.05,[red,white],.065);
+  for (let i = 0; i < samples; i += 6) {
+    const p = points[i], t = curve.getTangentAt(i / samples), angle = Math.atan2(t.x, t.z);
+    const dash = mesh(new THREE.BoxGeometry(.13, .012, 3.3), white, p.x, .055, p.z);dash.rotation.y = angle;dash.castShadow = false;
+    if (i % 12 === 0) for (const side of [-1, 1]) {
+      const post = mesh(new THREE.BoxGeometry(.14, .9, .14), white, p.x + t.z * 8 * side, .45, p.z - t.x * 8 * side);post.rotation.y = angle;
+      addObstacle(post.position.x,post.position.z,.13);
+      const reflector = mesh(new THREE.BoxGeometry(.18, .12, .18), red, post.position.x, .78, post.position.z); reflector.rotation.y = angle;
+    }
+  }
+  const sceneryMeshes=[];
+  function batchScenery(){
+    const batches=new Map();
+    for(const object of sceneryMeshes){
+      object.updateWorldMatrix(true,false);const key=`${object.geometry.id}:${object.material.id}`;
+      if(!batches.has(key))batches.set(key,[]);batches.get(key).push(object);
+    }
+    for(const objects of batches.values()){
+      const batch=new THREE.InstancedMesh(objects[0].geometry,objects[0].material,objects.length);
+      batch.castShadow=true;batch.receiveShadow=true;
+      objects.forEach((object,i)=>{batch.setMatrixAt(i,object.matrixWorld);object.removeFromParent();});
+      batch.instanceMatrix.needsUpdate=true;batch.computeBoundingSphere();trackRoot.add(batch);
+    }
+  }
+  const rockMaterials = ['#af8061','#ba8c65','#c39870','#b68b67','#d0a87c'].map(c=>mat(c));
+  const rockGeo = new THREE.DodecahedronGeometry(1, 0);
+  for (let i = 0; i < 450; i++) {
+    const x = random() * 1700 - 1000, z = random() * 1500 - 700;
+    if(nearest(x,z).distance < 20) continue;
+    const size = random() < .17 ? 14 + random()*38 : 1 + random()*5;
+    const rock = mesh(rockGeo, rockMaterials[i%5],x,size*.35-1,z);
+    rock.scale.set(size*(1+random()),size*(.6+random()*.8),size*(.7+random()));rock.rotation.set(random()*.2,random()*6,random()*.15);
+    // Keep the full rock footprint clear of the racing surface.
+    const radius=Math.max(rock.scale.x,rock.scale.y,rock.scale.z);
+    const clearance=nearest(x,z).distance-10;
+    if(radius>clearance)rock.scale.multiplyScalar(clearance/radius);
+    addObstacle(x,z,Math.min(radius,clearance));
+    sceneryMeshes.push(rock);
+  }
+  // Layered mesas form a broad, low-poly desert skyline.
+  for (let i=0;i<38;i++) {
+    const a=i/38*Math.PI*2, radius=650+random()*250, h=45+random()*100;
+    const mountain=mesh(new THREE.CylinderGeometry(15+random()*30,70+random()*90,h,5+Math.floor(random()*3)),rockMaterials[i%5],Math.cos(a)*radius-100,h*.42,Math.sin(a)*radius);
+    mountain.rotation.y=random()*6; mountain.castShadow=false;
+    mesh(new THREE.CylinderGeometry(18,27,h*.12,6),rockMaterials[(i+1)%5],mountain.position.x,h*.95,mountain.position.z);
+  }
+  const cactusMat = mat('#727e4c');
+  const cactusTrunk=new THREE.CylinderGeometry(.23,.28,3.7,9),cactusArm=new THREE.CylinderGeometry(.16,.18,.9,8),cactusTip=new THREE.CylinderGeometry(.16,.18,1.2,8);
+  function cactus(x,z,scale){
+   const group=new THREE.Group();group.position.set(x,0,z);group.scale.setScalar(scale);trackRoot.add(group);
+   addObstacle(x,z,1.1*scale);
+   sceneryMeshes.push(mesh(cactusTrunk,cactusMat,0,1.85,0,group));
+   for(const side of [-1,1]){const arm=mesh(cactusArm,cactusMat,side*.5,side===1?2:1.3,0,group);arm.rotation.z=Math.PI/2;sceneryMeshes.push(arm,mesh(cactusTip,cactusMat,side*.9,side===1?2.5:1.8,0,group));}
+  }
+  for(let i=0;i<160;i++){const x=random()*950-620,z=random()*850-420;if(nearest(x,z).distance>15)cactus(x,z,.6+random()*1.3);}
+  batchScenery();
+  // Start / finish stripe.
+  startP=curve.getPointAt(.025); startT=curve.getTangentAt(.025); startAngle=Math.atan2(startT.x,startT.z);
+  const startGroup=new THREE.Group();startGroup.position.copy(startP);startGroup.rotation.y=startAngle;trackRoot.add(startGroup);
+  for(let x=0;x<16;x++)for(let z=0;z<3;z++)mesh(new THREE.BoxGeometry(.8,.015,.8),(x+z)%2?asphalt:white,(x-7.5)*.8,.06,(z-1)*.8,startGroup);
+  function labelTexture(text){const c=document.createElement('canvas');c.width=512;c.height=128;const ctx=c.getContext('2d');ctx.fillStyle='#313a30';ctx.fillRect(0,0,512,128);ctx.fillStyle='#f1e8d4';ctx.font='bold italic 42px Arial';ctx.textAlign='center';ctx.fillText(text,256,90);return new THREE.CanvasTexture(c);}
+  const gate=new THREE.Group();gate.position.copy(startP);gate.rotation.y=startAngle;trackRoot.add(gate);
+  for(const side of [-1,1])mesh(new THREE.BoxGeometry(.28,7,.28),mat('#575e4e'),side*8,3.5,0,gate);
+  for(const side of [-1,1])addObstacle(startP.x+startT.z*8*side,startP.z-startT.x*8*side,.2);
+  mesh(new THREE.BoxGeometry(16.5,1.4,.25),new THREE.MeshStandardMaterial({map:labelTexture('BABUTA - Racing Game')}),0,6.9,0,gate);
+  // Two lamps face the riders waiting behind the start gate.
+  mesh(new THREE.BoxGeometry(3.4,1.25,.5),mat('#242a27'),0,5.55,0,gate);
+  startRed=new THREE.MeshStandardMaterial({color:'#ff493b',emissive:'#ff2818',emissiveIntensity:0});
+  startGreen=new THREE.MeshStandardMaterial({color:'#35ed78',emissive:'#19ff61',emissiveIntensity:0});
+  const startLampGeometry=new THREE.SphereGeometry(.43,20,12);
+  mesh(startLampGeometry,startRed,.85,5.55,-.3,gate);
+  mesh(startLampGeometry,startGreen,-.85,5.55,-.3,gate);
+
+  const box=new THREE.Box3().setFromPoints(points),bounds={center:box.getCenter(new THREE.Vector3()),size:box.getSize(new THREE.Vector3())};
+  const world={bounds,root:trackRoot,obstacles,curve,points,length,startP,startT,startAngle,startRed,startGreen,gridT};
+  trackRoot=scene;
+  return world;
+}
+function activateMap(index){
+  activeMap=index;
+  for(const world of mapWorlds.values())world.root.removeFromParent();
+  if(!mapWorlds.has(index))mapWorlds.set(index,buildMap(index));
+  const world=mapWorlds.get(index);
+  ({obstacles,curve,points,length,startP,startT,startAngle,startRed,startGreen,gridT}=world);
+  scene.add(world.root);
+  const option=mapOptions[index];
+  sand.color.set(option.sand);scene.background.set(option.horizon);scene.fog.color.set(option.horizon);
+  sky.material.uniforms.horizonColor.value.set(option.horizon);sky.material.uniforms.topColor.value.set(option.sky);
+  $('track-name').textContent=option.name;$('track-number').textContent=String(index+1).padStart(2,'0');
+  $('track-length').textContent=`${(length/1000).toFixed(1)} KM`;
+}
+activateMap(0);
 
 function bike(color = '#e74c2b', riderColor = '#e8dfc8') {
   const root=new THREE.Group(), body=new THREE.Group();root.add(body);
@@ -241,7 +272,6 @@ function selectBike(index){
   $('selected-bike-name').textContent=`${option.name} SELECTED`;
 }
 // Five lanes fit inside the road, with every front wheel behind the stripe.
-const gridT=.025-5/length;
 const rivals=[
   {bike:bike('#b6b69c','#39453c'),lane:-4,maxSpeed:23},
   {bike:bike('#e8bc60','#514d42'),lane:-2,maxSpeed:26},
@@ -316,31 +346,71 @@ function playStartTone(green=false){
 }
 function reset(full=false){const t=full||state.startRemaining>0?gridT:Math.max(0,nearest(player.position.x,player.position.z).index/samples-.004);player.position.copy(curve.getPointAt(t));const tangent=curve.getTangentAt(t);state.heading=Math.atan2(tangent.x,tangent.z);state.speed=0;state.steer=0;state.impactRemaining=0;state.lastT=t;player.rotation.y=state.heading;player.userData.body.rotation.z=0;if(full){state.lap=1;state.lapTime=0;state.checkpoint=0;state.finished=false;rivals.forEach(r=>{r.t=gridT;r.speed=0;positionRival(r);});if(state.started)beginCountdown();}$('notice').textContent='FIND YOUR LINE.';}
 reset(true);
-// Carry existing players' records forward from the original game name.
-try{const savedBest=Number(localStorage.getItem('babuta-best')??localStorage.getItem('apex-best'));if(Number.isFinite(savedBest)&&savedBest>0){state.best=savedBest;localStorage.setItem('babuta-best',String(savedBest));}}catch{}
+function bestLapKey(){return selectedMap===0?'babuta-best':`babuta-best-${mapOptions[selectedMap].id}`;}
+function loadMapBest(){
+  state.best=Infinity;
+  try{
+    const savedBest=Number(localStorage.getItem(bestLapKey())??(selectedMap===0?localStorage.getItem('apex-best'):null));
+    if(Number.isFinite(savedBest)&&savedBest>0){state.best=savedBest;localStorage.setItem(bestLapKey(),String(savedBest));}
+  }catch{}
+}
+loadMapBest();
+function selectMap(index){
+  if(state.started||state.screen!=='maps')return;
+  selectedMap=(index+mapOptions.length)%mapOptions.length;
+  mapOptions.forEach((_,i)=>{
+    const button=$(`map-option-${i}`);button.classList.toggle('selected',i===selectedMap);button.setAttribute('aria-pressed',String(i===selectedMap));
+  });
+  $('selected-map-name').textContent=`${mapOptions[selectedMap].name.toUpperCase()} SELECTED`;
+}
+function confirmMap(){
+  if(state.started||state.screen!=='maps')return;
+  activateMap(selectedMap);loadMapBest();reset(true);showMenu('garage');
+  $('garage-map-name').textContent=mapOptions[selectedMap].name;
+}
+mapOptions.forEach((option,i)=>{
+  const preview=new THREE.CatmullRomCurve3(option.route.map(([x,z])=>new THREE.Vector3(x,0,z)),true,'catmullrom',.45);
+  const route=preview.getSpacedPoints(120),bounds=new THREE.Box3().setFromPoints(route),size=bounds.getSize(new THREE.Vector3());
+  const scale=Math.min(230/size.x,126/size.z),center=bounds.getCenter(new THREE.Vector3());
+  $(`map-path-${i}`).setAttribute('d',route.map((p,j)=>`${j?'L':'M'}${(140+(p.x-center.x)*scale).toFixed(1)},${(80+(p.z-center.z)*scale).toFixed(1)}`).join(' ')+' Z');
+  $(`map-length-${i}`).textContent=`${(preview.getLength()/1000).toFixed(1)} KM`;
+  $(`map-option-${i}`).onclick=()=>selectMap(i);
+  $(`map-option-${i}`).onfocus=()=>selectMap(i);
+});
 function formatTime(t,html=false){const m=String(Math.floor(t/60)).padStart(2,'0'),s=String(Math.floor(t%60)).padStart(2,'0'),c=String(Math.floor(t*100)%100).padStart(2,'0');return html?`${m}:${s}<span>.${c}</span>`:`${m}:${s}.${c}`;}
 function showMenu(screen){
   if(state.started)return;
   state.screen=screen;keys.clear();
+  $('main-menu').classList.toggle('choosing-map',screen==='maps');
   $('main-menu').classList.toggle('hidden',screen==='garage');
   $('bike-selection').classList.toggle('hidden',screen!=='garage');
-  for(const page of ['welcome','options','about'])$(`${page}-page`).classList.toggle('hidden',page!==screen);
-  const focusTarget={welcome:'start',options:'options-title',about:'about-title',garage:`bike-option-${selectedBike}`};
+  for(const page of ['welcome','options','about','maps'])$(`${page}-page`).classList.toggle('hidden',page!==screen);
+  const focusTarget={welcome:'start',options:'options-title',about:'about-title',maps:`map-option-${selectedMap}`,garage:`bike-option-${selectedBike}`};
   $(focusTarget[screen]).focus();
 }
 function start(){if(state.started||state.screen!=='garage')return;state.started=true;state.screen='race';reset(true);$('bike-selection').classList.add('hidden');document.body.classList.remove('menu-open');$('game').setAttribute('tabindex','-1');$('game').focus();}
 function pause(force){if(!state.started||state.finished)return;state.paused=force??!state.paused;if(state.paused)stopStartTones();else if(soundEnabled)void prepareAudio();$('pause-overlay').classList.toggle('hidden',!state.paused);$('pause').textContent=state.paused?'▷':'Ⅱ';keys.clear();}
-$('start').onclick=()=>showMenu('garage');
+$('start').onclick=()=>showMenu('maps');
+$('confirm-map').onclick=confirmMap;
+$('garage-back').onclick=()=>showMenu('maps');
 $('open-options').onclick=()=>showMenu('options');$('open-about').onclick=()=>showMenu('about');
-for(const id of ['options-back','about-back','garage-back'])$(id).onclick=()=>showMenu('welcome');
+for(const id of ['options-back','about-back','maps-back'])$(id).onclick=()=>showMenu('welcome');
 $('pause').onclick=()=>pause();$('resume').onclick=()=>{if(state.finished){reset(true);$('pause-title').textContent='RIDE PAUSED.';$('pause-copy').textContent='The horizon can wait.';$('resume').textContent='BACK TO THE ROAD';$('pause-overlay').classList.add('hidden');}else pause(false);};
 bikeOptions.forEach((_,i)=>{$(`bike-option-${i}`).onclick=()=>selectBike(i);});
 $('confirm-bike').onclick=start;
 addEventListener('keydown',e=>{
   if(!state.started){
-    if(e.key==='Escape'&&state.screen!=='welcome'){e.preventDefault();showMenu('welcome');return;}
+    if(e.key==='Escape'&&state.screen!=='welcome'){e.preventDefault();showMenu(state.screen==='garage'?'maps':'welcome');return;}
+    if(state.screen==='maps'){
+      if(e.target===$('maps-back'))return;
+      if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key))e.preventDefault();
+      if(e.key==='ArrowLeft'||e.key==='ArrowRight'){selectMap(selectedMap+(e.key==='ArrowRight'?1:-1));$(`map-option-${selectedMap}`).focus();}
+      if(['1','2','3'].includes(e.key))selectMap(Number(e.key)-1);
+      if(e.key==='Enter'){e.preventDefault();if(!e.repeat)confirmMap();}
+      return;
+    }
     if(state.screen!=='garage'){
-      if(state.screen==='welcome'&&e.key==='Enter'&&!e.repeat&&(!e.target||e.target===document.body||e.target===$('start'))){e.preventDefault();showMenu('garage');}
+      if(state.screen==='welcome'&&e.key==='Enter'&&!e.repeat&&(!e.target||e.target===document.body||e.target===$('start'))){e.preventDefault();showMenu('maps');}
       return;
     }
     if(e.target===$('garage-back'))return;
@@ -373,7 +443,7 @@ $('menu-fullscreen').onclick=()=>$('fullscreen').onclick();
 updateSoundControls();
 showMenu('welcome');
 const map=$('minimap').getContext('2d');
-function mapPoint(p){return {x:25+(p.x+340)/430*190,y:15+(p.z+270)/540*130};}
+function mapPoint(p){const bounds=mapWorlds.get(activeMap).bounds,scale=Math.min(190/bounds.size.x,130/bounds.size.z);return {x:120+(p.x-bounds.center.x)*scale,y:80+(p.z-bounds.center.z)*scale};}
 function drawMap(){map.clearRect(0,0,240,160);map.lineWidth=5;map.strokeStyle='#878b7670';map.lineJoin='round';map.beginPath();points.forEach((p,i)=>{const q=mapPoint(p);if(i===0)map.moveTo(q.x,q.y);else map.lineTo(q.x,q.y);});map.closePath();map.stroke();map.lineWidth=1;map.strokeStyle='#e5dfc9';map.stroke();for(const r of rivals){const q=mapPoint(r.bike.position);map.fillStyle='#7d846c';map.beginPath();map.arc(q.x,q.y,2.5,0,Math.PI*2);map.fill();}const q=mapPoint(player.position);map.fillStyle='#ed542e';map.strokeStyle='#f9f1dd';map.lineWidth=2;map.beginPath();map.arc(q.x,q.y,5,0,Math.PI*2);map.fill();map.stroke();}
 const cameraTarget = new THREE.Vector3(), desiredCamera=new THREE.Vector3();let last=performance.now(),hudTimer=0;
 function frame(now){
@@ -416,7 +486,7 @@ function frame(now){
     if(state.checkpoint===1&&t>.47&&t<.55)state.checkpoint=2;
     if(state.checkpoint===2&&t>.72&&t<.8)state.checkpoint=3;
     if(state.checkpoint===3&&crossedFinish){
-      state.best=Math.min(state.best,state.lapTime);try{localStorage.setItem('babuta-best',String(state.best));}catch{}
+      state.best=Math.min(state.best,state.lapTime);try{localStorage.setItem(bestLapKey(),String(state.best));}catch{}
       state.lapTime=0;state.checkpoint=0;state.lap++;
       if(state.lap>3){state.finished=true;state.speed=0;$('pause-title').textContent='HORIZON CHASED.';$('pause-copy').textContent=`Three laps. One great ride. Best lap: ${formatTime(state.best)}`;$('resume').textContent='RIDE AGAIN';$('pause-overlay').classList.remove('hidden');}
     }

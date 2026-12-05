@@ -23,6 +23,7 @@ and [README.md](README.md) for the quick start.
 | `src/main.js` | Scene generation, bike models, selection, input, physics, timing, audio, and rendering |
 | `src/style.css` | Main game styles; currently compressed CSS |
 | `src/selection.css` | Responsive bike selection screen styles |
+| `src/menu.css` | Welcome, map selection, Options, and About screen styles |
 | `tests/smoke.mjs` | Node-based simulation of the real game loop with a mocked DOM and renderer |
 | `package.json` | Scripts and dependencies |
 | `package-lock.json` | Locked dependency versions |

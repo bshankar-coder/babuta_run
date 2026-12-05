@@ -21,7 +21,9 @@ npm run dev
 
 Open the local URL printed by Vite. On Windows PowerShell, use `npm.cmd` if script execution policy blocks `npm`.
 
-The welcome screen has **Start Game**, **Options**, and **About**. Start Game opens the garage. Options lets you toggle game sound or fullscreen and review the controls. About explains the race. Use **Back to menu** or Escape to return; the garage also has a **Main menu** button. Sound defaults to on and starts with the race countdown after you confirm your bike. Your setting applies to the current session.
+The welcome screen has **Start Game**, **Options**, and **About**. Start Game opens map selection first. Choose **Red Rock Circuit** (balanced), **Copper Canyon** (technical corners), or **Sun Dune Speedway** (long straights). Click a map or use left/right arrows or 1/2/3, then click **Choose your bike** or press Enter to open the garage. Route previews and distances describe the actual circuits. **Change Map** or Escape in the garage returns to map selection; Escape there returns to the main menu.
+
+Options lets you toggle game sound or fullscreen and review the controls. About explains the race. Sound defaults to on and starts with the race countdown after you confirm your bike. Your setting applies to the current session. Each map has its own best lap; existing Red Rock records are preserved.
 
 Choose one of three bikes in the garage: the balanced red BABUTA R600, agile teal SWIFT S400, or fast gold NOVA X900. Click a card or use left/right arrows (or 1/2/3), then click **Ride this bike** or press Enter. Each bike has its own appearance, acceleration, handling, and top speed.
 
@@ -32,7 +34,7 @@ Five bikes race: your selected bike and four rivals. All five line up inside the
 - **Left / right arrows:** steer
 - **R:** return to the nearest part of the road
 - **Space / Escape / P:** pause or resume
-- **Enter:** open the garage from the welcome screen; confirm the bike in the garage
+- **Enter:** open map selection from welcome; confirm a map to open the garage; confirm the bike in the garage
 
 The gear indicator shows **R** when reversing. Release down to coast to a stop,
 or press up to brake and drive forward. Left/right steering works in reverse;
@@ -43,4 +45,4 @@ Complete three laps of the circuit. Best lap time is saved locally in your brows
 
 `npm run build` creates a production build in `dist/`. `npm run preview` serves that build.
 
-`npm test` checks the actual game loop with a simulated renderer: acceleration, steering, braking, pause, reset, lap completion, and replay. This does not replace visual testing in a WebGL browser.
+`npm test` checks map selection and the actual game loop on all three circuits with a simulated renderer: acceleration, steering, braking, pause, reset, crossing the finish line, separate lap records, and replay. This does not replace visual testing in a WebGL browser.
