@@ -107,8 +107,10 @@ and collisions work in both directions. The touch down arrow also brakes/reverse
   Rivals stay in their lanes; they do not independently collide with scenery.
   Movement is divided into steps of at most 25 cm to prevent tunneling at speed.
   Rock sizes are limited to keep their hit areas clear of the racing surface.
-- Three sequential checkpoints and a subsequent crossing of the track wrap count
-  a lap. The race ends after three laps.
+- Three sequential checkpoints and a subsequent forward crossing of the painted
+  start/finish stripe within the road count a lap. Crossing the spline's internal
+  wrap, reversing across the stripe, or resetting does not complete a lap.
+  The race ends after three laps.
 - `bikeOptions` defines appearance and physics; `selectBike()` applies appearance,
   updates selected UI state, and refuses changes once the ride starts.
 - `state.screen` separates welcome, options, about, garage, and race input modes.

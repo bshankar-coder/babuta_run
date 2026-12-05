@@ -161,6 +161,14 @@ for(let i=0;i<160;i++){const x=random()*950-620,z=random()*850-420;if(nearest(x,
 batchScenery();
 // Start / finish stripe.
 const startP=curve.getPointAt(.025), startT=curve.getTangentAt(.025), startAngle=Math.atan2(startT.x,startT.z);
+function crossesStartLine(fromX,fromZ,toX,toZ){
+  const before=(fromX-startP.x)*startT.x+(fromZ-startP.z)*startT.z;
+  const after=(toX-startP.x)*startT.x+(toZ-startP.z)*startT.z;
+  if(before>=0||after<0)return false;
+  const fraction=-before/(after-before);
+  const x=fromX+(toX-fromX)*fraction-startP.x,z=fromZ+(toZ-fromZ)*fraction-startP.z;
+  return Math.abs(x*startT.z-z*startT.x)<=roadWidth/2;
+}
 const startGroup=new THREE.Group();startGroup.position.copy(startP);startGroup.rotation.y=startAngle;scene.add(startGroup);
 for(let x=0;x<16;x++)for(let z=0;z<3;z++)mesh(new THREE.BoxGeometry(.8,.015,.8),(x+z)%2?asphalt:white,(x-7.5)*.8,.06,(z-1)*.8,startGroup);
 function labelTexture(text){const c=document.createElement('canvas');c.width=512;c.height=128;const ctx=c.getContext('2d');ctx.fillStyle='#313a30';ctx.fillRect(0,0,512,128);ctx.fillStyle='#f1e8d4';ctx.font='bold italic 42px Arial';ctx.textAlign='center';ctx.fillText(text,256,90);return new THREE.CanvasTexture(c);}
@@ -396,15 +404,18 @@ function frame(now){
     const steer=(keys.has('ArrowLeft')?1:0)-(keys.has('ArrowRight')?1:0);
     state.steer=THREE.MathUtils.damp(state.steer,steer,7,dt);
     state.heading+=state.steer*(.55+Math.abs(state.speed)*.009)*bikeSpec.handling*THREE.MathUtils.clamp(state.speed/6,-1,1)*dt;
+    const previousX=player.position.x,previousZ=player.position.z;
     moveRacers(dt);
     const currentRoad=nearest(player.position.x,player.position.z);state.offroad=currentRoad.distance>roadWidth/2;
+    // Test the actual movement across the painted stripe before any recovery teleport.
+    const crossedFinish=currentRoad.distance<=65&&crossesStartLine(previousX,previousZ,player.position.x,player.position.z);
     if(currentRoad.distance>65){reset();$('notice').textContent='BACK ON TRACK';}
     player.rotation.y=state.heading;player.userData.body.rotation.z=THREE.MathUtils.damp(player.userData.body.rotation.z,-state.steer*.4*THREE.MathUtils.clamp(state.speed/20,-1,1),8,dt);
     const t=currentRoad.index/samples;
     if(state.checkpoint===0&&t>.22&&t<.3)state.checkpoint=1;
     if(state.checkpoint===1&&t>.47&&t<.55)state.checkpoint=2;
     if(state.checkpoint===2&&t>.72&&t<.8)state.checkpoint=3;
-    if(state.checkpoint===3&&state.lastT>.9&&t<.05){
+    if(state.checkpoint===3&&crossedFinish){
       state.best=Math.min(state.best,state.lapTime);try{localStorage.setItem('babuta-best',String(state.best));}catch{}
       state.lapTime=0;state.checkpoint=0;state.lap++;
       if(state.lap>3){state.finished=true;state.speed=0;$('pause-title').textContent='HORIZON CHASED.';$('pause-copy').textContent=`Three laps. One great ride. Best lap: ${formatTime(state.best)}`;$('resume').textContent='RIDE AGAIN';$('pause-overlay').classList.remove('hidden');}

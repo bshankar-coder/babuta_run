@@ -207,8 +207,40 @@ key('keydown','ArrowDown');tick(6);key('keyup','ArrowDown');
 assert.ok(evaluate('Math.abs(state.speed)<1'),'Reversing into an obstacle stops the bike');
 assert.ok(evaluate('player.position.clone().sub(fastObstacle).dot(fastTangent)>=.9'),'Reverse cannot pass through an obstacle');
 evaluate('obstacles.pop();reset()');
+// The spline wraps before the painted stripe: crossing that seam is not a lap.
+evaluate(`
+  state.checkpoint=3;state.lapTime=80;state.steer=0;
+  player.position.copy(curve.getPointAt(.998));
+  const seamTangent=curve.getTangentAt(.998);
+  state.heading=Math.atan2(seamTangent.x,seamTangent.z);state.speed=61;
+`);
+tick(5);
+assert.equal(evaluate('state.lap'),1,'Crossing the spline seam before the stripe does not count a lap');
+assert.equal(evaluate('state.checkpoint'),3,'Checkpoints remain armed until the stripe');
+assert.ok(evaluate('state.lapTime>80'),'Lap timer continues before the stripe');
+function approachStripe(distance,speed,lateral=0){
+  evaluate(`
+    player.position.copy(startP).addScaledVector(startT,${distance});
+    player.position.x+=startT.z*${lateral};player.position.z-=startT.x*${lateral};
+    state.heading=startAngle;state.steer=0;state.speed=${speed};
+  `);
+}
+approachStripe(0.05,-8);tick();
+assert.equal(evaluate('state.lap'),1,'Crossing the stripe backward does not count a lap');
+approachStripe(-0.05,30,evaluate('roadWidth/2+2'));tick();
+assert.equal(evaluate('state.lap'),1,'Crossing outside the road does not count a lap');
+approachStripe(-2,0);tick();
+assert.equal(evaluate('state.lap'),1,'Waiting behind the stripe does not count a lap');
+key('keydown','r');tick();
+assert.equal(evaluate('state.lap'),1,'Reset near the stripe does not count a lap');
+evaluate('state.checkpoint=0');approachStripe(-0.05,30);tick();
+assert.equal(evaluate('state.lap'),1,'Crossing without all checkpoints does not count a lap');
 for(let i=0;i<3;i++){
-  evaluate('state.checkpoint=3;state.lastT=.99;player.position.copy(curve.getPointAt(.001));state.lapTime=80;');tick();
+  evaluate('state.checkpoint=3;state.lapTime=80;');
+  approachStripe(-0.05,30,i-1);tick();
+  assert.equal(evaluate('state.lap'),i+2,'Forward crossing of the painted stripe counts exactly one lap');
+  tick(3);
+  assert.equal(evaluate('state.lap'),i+2,'Moving beyond the stripe cannot count the same lap twice');
 }
 assert.equal(evaluate('state.finished'),true,'Three complete laps finish the ride');
 assert.ok(evaluate('Number.isFinite(state.best)'),'Best lap is recorded');
