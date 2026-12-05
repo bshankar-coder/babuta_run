@@ -46,3 +46,15 @@ Complete three laps of the circuit. Best lap time is saved locally in your brows
 `npm run build` creates a production build in `dist/`. `npm run preview` serves that build.
 
 `npm test` checks map selection and the actual game loop on all three circuits with a simulated renderer: acceleration, steering, braking, pause, reset, crossing the finish line, separate lap records, and replay. This does not replace visual testing in a WebGL browser.
+
+## GitHub Pages
+
+The Pages workflow in `.github/workflows/deploy.yml` installs locked dependencies,
+runs the smoke tests, builds the game, and deploys `dist/` on pushes to `main`.
+It can also be started manually from the repository's Actions tab.
+
+In the repository's **Settings → Pages**, set **Source** to **GitHub Actions**.
+After a successful deployment, the expected game URL is
+https://bshankar-coder.github.io/babuta_run/.
+The Vite base path is `/babuta_run/`; update `vite.config.js` if the repository
+name or hosting path changes. Deployment status is available in the Actions tab.

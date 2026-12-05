@@ -10,7 +10,10 @@ The original request was a playable 3D bike racing game controlled with arrow ke
 The next feature added an opening bike selection screen with exactly three options.
 The user then requested stopping the development server; it was stopped.
 
-The project is implemented locally. No hosted deployment has been configured.
+The project includes a GitHub Pages workflow that tests, builds, and deploys on
+pushes to `main`. Pages must use GitHub Actions as its source in repository
+settings. See README.md for the expected URL and configuration; a configured
+workflow alone does not establish that a deployment has succeeded.
 The smoke test runs the gameplay flow separately on all three maps. Browser QA
 checks the map and bike screens plus the race grid at desktop and mobile sizes.
 
